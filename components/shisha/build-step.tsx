@@ -215,7 +215,7 @@ export function BuildStep({ onContinue, isActive }: Props) {
 
       <View style={styles.stage}>
         <View ref={crownRef} onLayout={onCrownLayout} collapsable={false}>
-          <HookahCrown ingredients={shisha.ingredients} scale={0.85} />
+          <HookahCrown ingredients={shisha.ingredients} scale={0.65} />
         </View>
       </View>
 
@@ -329,7 +329,7 @@ export function BuildStep({ onContinue, isActive }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  intro: { paddingHorizontal: Spacing.xl, marginBottom: Spacing.md },
+  intro: { paddingHorizontal: Spacing.xl, marginBottom: Spacing.xs },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -343,16 +343,16 @@ const styles = StyleSheet.create({
   },
   stage: {
     alignItems: 'center',
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.md,
+    paddingTop: 0,
+    paddingBottom: Spacing.xs,
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.xl,
-    marginTop: Spacing.xs,
-    marginBottom: Spacing.lg,
+    marginTop: 0,
+    marginBottom: Spacing.sm,
   },
   percentChip: {
     flexDirection: 'row',
