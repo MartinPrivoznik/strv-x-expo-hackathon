@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -10,9 +10,12 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { IngredientShape } from '@/components/shisha/ingredient-shape';
+import type { IngredientId } from '@/store/order-store';
+
 export type ThrowParticleSpec = {
   id: string;
-  emoji: string;
+  ingredientId: IngredientId;
   startX: number;
   startY: number;
   endX: number;
@@ -81,13 +84,9 @@ export function ThrowParticle({ particle, onComplete }: Props) {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[
-        styles.particle,
-        { width: size, height: size },
-        style,
-      ]}
+      style={[styles.particle, { width: size, height: size }, style]}
     >
-      <Text style={[styles.emoji, { fontSize: size * 0.85 }]}>{particle.emoji}</Text>
+      <IngredientShape id={particle.ingredientId} size={size} />
     </Animated.View>
   );
 }
@@ -98,5 +97,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emoji: {},
 });

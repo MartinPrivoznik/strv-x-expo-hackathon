@@ -41,6 +41,7 @@ type Action =
   | { type: 'shisha/undo' }
   | { type: 'shisha/reset' }
   | { type: 'shisha/strength'; value: number }
+  | { type: 'shisha/apply-premix'; ingredients: IngredientId[] }
   | { type: 'tea/method'; value: TeaMethod }
   | { type: 'tea/select'; teaId: string; category: TeaCategory }
   | { type: 'tea/teaware'; value: TeawareId }
@@ -69,6 +70,14 @@ function reducer(state: State, action: Action): State {
       return { ...state, shisha: initialState.shisha };
     case 'shisha/strength':
       return { ...state, shisha: { ...state.shisha, strength: action.value } };
+    case 'shisha/apply-premix':
+      return {
+        ...state,
+        shisha: {
+          ...state.shisha,
+          ingredients: action.ingredients.slice(0, 10),
+        },
+      };
     case 'tea/method':
       return { ...state, tea: { ...state.tea, method: action.value } };
     case 'tea/select':
@@ -95,6 +104,7 @@ type OrderContextValue = State & {
   undoIngredient: () => void;
   resetShisha: () => void;
   setStrength: (value: number) => void;
+  applyPremix: (ingredients: IngredientId[]) => void;
   setMethod: (value: TeaMethod) => void;
   selectTea: (teaId: string, category: TeaCategory) => void;
   setTeaware: (value: TeawareId) => void;
@@ -111,6 +121,10 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   const undoIngredient = useCallback(() => dispatch({ type: 'shisha/undo' }), []);
   const resetShisha = useCallback(() => dispatch({ type: 'shisha/reset' }), []);
   const setStrength = useCallback((value: number) => dispatch({ type: 'shisha/strength', value }), []);
+  const applyPremix = useCallback(
+    (ingredients: IngredientId[]) => dispatch({ type: 'shisha/apply-premix', ingredients }),
+    [],
+  );
   const setMethod = useCallback((value: TeaMethod) => dispatch({ type: 'tea/method', value }), []);
   const selectTea = useCallback(
     (teaId: string, category: TeaCategory) => dispatch({ type: 'tea/select', teaId, category }),
@@ -127,13 +141,14 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       undoIngredient,
       resetShisha,
       setStrength,
+      applyPremix,
       setMethod,
       selectTea,
       setTeaware,
       setTemperature,
       resetTea,
     }),
-    [state, addIngredient, undoIngredient, resetShisha, setStrength, setMethod, selectTea, setTeaware, setTemperature, resetTea],
+    [state, addIngredient, undoIngredient, resetShisha, setStrength, applyPremix, setMethod, selectTea, setTeaware, setTemperature, resetTea],
   );
 
   return <OrderContext.Provider value={value}>{children}</OrderContext.Provider>;

@@ -1,15 +1,9 @@
 import { forwardRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated';
+import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
 import { Hms } from '@/components/shisha/hms';
 import { INGREDIENT_BY_ID } from '@/components/shisha/ingredients';
-import { useThemePalette } from '@/components/ui/screen';
 import type { IngredientId } from '@/store/order-store';
 
 type Props = {
@@ -21,167 +15,133 @@ type Props = {
   heat?: number;
 };
 
-// Reference: black silicone phunnel bowl — chalice silhouette.
-// Rim (slight bulge) → cup (wider top, curved walls) → waist (narrow stem) → flared base.
-const RIM_W = 188;
-const RIM_H = 8;
-const CUP_W = 178;
-const CUP_H = 76;
-const WAIST_W = 50;
-const WAIST_H = 64;
+// Profile-style shisha bowl — half-ellipse cup with a stem and a Japona-style
+// rope wrap. Adapted from the shared SVG fragment.
+const VBW = 100;
+const VBH = 140;
 
-// Slices for the flared base — width grows downward to mimic a trapezoidal flare.
-const BASE_SLICES: { w: number; h: number; br?: number }[] = [
-  { w: 70, h: 4 },
-  { w: 92, h: 4 },
-  { w: 114, h: 4 },
-  { w: 134, h: 6, br: 4 },
-];
+// Colors
+const CLAY = '#A85A2A';
+const CLAY_DEEP = '#6B3410';
+// Cavity interior: a lighter shade of the body so the cup reads as terracotta
+// throughout, with the inside slightly catching more light.
+const INTERIOR = '#C0764A';
+const CORD = '#1E5FB8';
+const CORD_DARK = '#113465';
 
-// Silicone is dark in real life. We use palette.text so it stays high-contrast in both schemes
-// (dark in light mode → black silicone, light in dark mode → reads as white silicone).
+// Cavity (the inside of the cup) — a flattened half-ellipse from the rim
+// down. Used as a clip path for the ingredient layers.
+const CAVITY_PATH = 'M 18 10 L 82 10 C 82 28 68 46 50 46 C 32 46 18 28 18 10 Z';
+
+// Outer cup silhouette with the cavity cut out (even-odd fill rule).
+const BOWL_BODY =
+  'M 10 10 L 90 10 C 90 32 72 52 50 52 C 28 52 10 32 10 10 Z ' +
+  'M 18 10 L 82 10 C 82 28 68 46 50 46 C 32 46 18 28 18 10 Z';
+
+// Cavity vertical bounds — used to position ingredient layers.
+const CAVITY_TOP = 10;
+const CAVITY_BOTTOM = 46;
+const CAVITY_HEIGHT = CAVITY_BOTTOM - CAVITY_TOP; // 36
+const LAYER_H = CAVITY_HEIGHT / 10; // 3.6 per 10% slot
+
+// Where the bowl opening sits vertically — exposed so build-step can aim
+// thrown particles at the right spot. Adjusted for the reserved HMS space
+// at the top of the component (see HMS_VISIBLE_ABOVE_BOWL below).
+const HMS_VISIBLE_ABOVE_BOWL_PX = 11; // visible HMS height above the cup rim, in px-per-scale-unit
+export const HOOKAH_CROWN_OPENING_RATIO = 28 / VBH;
+
 export const HookahCrown = forwardRef<View, Props>(function HookahCrown(
   { ingredients, scale = 1, showHms, heat = 0 },
   ref,
 ) {
-  const palette = useThemePalette();
   const isFull = ingredients.length >= 10;
   const renderHms = showHms ?? isFull;
 
-  const s = (n: number) => n * scale;
-
-  const exterior = palette.text;
-  const interior = palette.surfaceMuted;
+  // Render dimensions chosen so the displayed width matches the prior bowl's
+  // width at the same `scale` (220 units), so callers don't need to adjust.
+  const renderWidth = 220 * scale;
+  const renderHeight = renderWidth * (VBH / VBW);
+  // Always reserve space for the HMS so the bowl's vertical position stays
+  // constant whether or not the HMS is rendered — prevents layout shift
+  // when the bowl fills up.
+  const reservedHmsSpace = HMS_VISIBLE_ABOVE_BOWL_PX * scale;
 
   return (
     <View
       ref={ref}
       style={[
         styles.root,
-        {
-          width: s(220),
-          // total: HMS (when shown ~38) + rim 8 + cup 76 + waist 64 + base 18 ≈ 204
-          minHeight: s(206),
-        },
+        { width: renderWidth, height: renderHeight + reservedHmsSpace },
       ]}
     >
-      {/* HMS chrome cap — sits on top of the rim when bowl is full */}
       {renderHms ? (
-        <View style={styles.hmsWrap}>
+        // HMS sits on the cup rim — its margin pulls the SVG up so the HMS
+        // base overlaps the rim. The reserved space above means the bowl
+        // never moves regardless of HMS visibility.
+        <View style={[styles.hmsWrap, { marginBottom: -25 * scale }]}>
           <Hms scale={scale} heat={heat} />
         </View>
-      ) : null}
+      ) : (
+        <View style={{ height: reservedHmsSpace }} />
+      )}
 
-      {/* Rim ridge — slight bulge with rounded top */}
-      <View
-        style={{
-          width: s(RIM_W),
-          height: s(RIM_H),
-          backgroundColor: exterior,
-          borderTopLeftRadius: s(4),
-          borderTopRightRadius: s(4),
-        }}
-      />
+      <View style={{ width: renderWidth, height: renderHeight }}>
+        <Svg width={renderWidth} height={renderHeight} viewBox={`0 0 ${VBW} ${VBH}`}>
+          <Defs>
+            <ClipPath id="cavity">
+              <Path d={CAVITY_PATH} />
+            </ClipPath>
+          </Defs>
 
-      {/* Cup body — wider top, narrowing downward via large bottom radius */}
-      <View
-        style={{
-          width: s(CUP_W),
-          height: s(CUP_H),
-          backgroundColor: exterior,
-          borderTopLeftRadius: s(6),
-          borderTopRightRadius: s(6),
-          borderBottomLeftRadius: s(46),
-          borderBottomRightRadius: s(46),
-          alignItems: 'center',
-          overflow: 'hidden',
-        }}
-      >
-        {/* Inner well — slightly inset, holds the colored fill stack */}
-        <View
-          style={{
-            position: 'absolute',
-            top: s(4),
-            left: s(14),
-            right: s(14),
-            bottom: s(2),
-            backgroundColor: interior,
-            borderTopLeftRadius: s(8),
-            borderTopRightRadius: s(8),
-            borderBottomLeftRadius: s(38),
-            borderBottomRightRadius: s(38),
-            overflow: 'hidden',
-          }}
-        >
-          <Animated.View
-            entering={FadeIn.duration(160)}
-            style={styles.fillStack}
-          >
-            {ingredients.map((id, idx) => {
+          {/* Stem behind the cup */}
+          <Rect x={32} y={46} width={36} height={74} fill={CLAY} />
+
+          {/* Cavity background — visible behind the layer stack */}
+          <G clipPath="url(#cavity)">
+            <Rect x={0} y={0} width={VBW} height={VBH} fill={INTERIOR} />
+
+            {/* Ingredient layers — each 10% slot stacks from the bottom up.
+                One small overlap (LAYER_H + 0.4) per stripe avoids hairline
+                gaps where adjacent rects meet at sub-pixel boundaries. */}
+            {ingredients.map((id, i) => {
               const ing = INGREDIENT_BY_ID[id];
+              if (!ing) return null;
               return (
-                <Animated.View
-                  key={`${idx}-${id}`}
-                  entering={FadeIn.duration(220).easing(Easing.out(Easing.quad))}
-                  exiting={FadeOut.duration(120)}
-                  layout={LinearTransition.springify().damping(20).stiffness(220)}
-                  style={[styles.layer, { backgroundColor: ing.color, height: '10%' }]}
+                <Rect
+                  key={`${i}-${id}`}
+                  x={0}
+                  y={CAVITY_BOTTOM - (i + 1) * LAYER_H}
+                  width={VBW}
+                  height={LAYER_H + 0.4}
+                  fill={ing.color}
                 />
               );
             })}
-          </Animated.View>
-        </View>
+          </G>
 
-        {/* Subtle inner shadow at the rim — sells the "opening" depth */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: s(14),
-            right: s(14),
-            height: s(3),
-            backgroundColor: '#000',
-            opacity: 0.18,
-          }}
-        />
-      </View>
+          {/* Cup body with the cavity cut out */}
+          <Path d={BOWL_BODY} fill={CLAY} fillRule="evenodd" />
 
-      {/* Cup-to-waist transition — small curved shadow band */}
-      <View
-        style={{
-          width: s(86),
-          height: s(4),
-          backgroundColor: exterior,
-          borderBottomLeftRadius: s(8),
-          borderBottomRightRadius: s(8),
-          marginTop: -s(1),
-        }}
-      />
+          {/* Cord wrap */}
+          <Rect x={29} y={66} width={42} height={22} rx={1.5} fill={CORD} />
+          <G fill={CORD_DARK} opacity={0.55}>
+            <Rect x={29} y={69} width={42} height={0.8} />
+            <Rect x={29} y={73} width={42} height={0.8} />
+            <Rect x={29} y={77} width={42} height={0.8} />
+            <Rect x={29} y={81} width={42} height={0.8} />
+            <Rect x={29} y={85} width={42} height={0.8} />
+          </G>
+          <Path d="M 71 80 L 75 84 L 73 88 L 71 86 Z" fill={CORD} />
 
-      {/* Waist (narrow stem) */}
-      <View
-        style={{
-          width: s(WAIST_W),
-          height: s(WAIST_H),
-          backgroundColor: exterior,
-        }}
-      />
-
-      {/* Base flare — stacked slices form a trapezoidal silhouette */}
-      <View style={styles.baseGroup}>
-        {BASE_SLICES.map((slice, i) => (
-          <View
-            key={i}
-            style={{
-              width: s(slice.w),
-              height: s(slice.h),
-              backgroundColor: exterior,
-              borderBottomLeftRadius: slice.br ? s(slice.br) : 0,
-              borderBottomRightRadius: slice.br ? s(slice.br) : 0,
-            }}
+          {/* Hexagonal Japona stamp on the base */}
+          <Path
+            d="M 50 98 L 57 102 L 57 110 L 50 114 L 43 110 L 43 102 Z"
+            fill="none"
+            stroke={CLAY_DEEP}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
           />
-        ))}
+        </Svg>
       </View>
     </View>
   );
@@ -193,16 +153,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   hmsWrap: {
-    marginBottom: 0,
-  },
-  fillStack: {
-    flex: 1,
-    flexDirection: 'column-reverse',
-  },
-  layer: {
-    width: '100%',
-  },
-  baseGroup: {
-    alignItems: 'center',
+    zIndex: 2,
   },
 });
