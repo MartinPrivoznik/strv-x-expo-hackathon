@@ -61,7 +61,7 @@ export function StrengthStep({ onContinue }: Props) {
         <View style={styles.valueRow}>
           <View>
             <ThemedText variant="eyebrow" muted>
-              Heat
+              Strength
             </ThemedText>
             <ThemedText variant="display" rounded style={{ fontWeight: '700' }}>
               {shisha.strength}
