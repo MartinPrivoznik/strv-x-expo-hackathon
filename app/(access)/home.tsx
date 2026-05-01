@@ -1,186 +1,151 @@
-import { Redirect, useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Button } from '@/components/ui/button';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Screen } from '@/components/ui/screen';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
-import { useOrderStore } from '@/store/order-store';
-import { useTableStore } from '@/store/table-store';
+import { Card } from '@/components/ui/card';
+import { Screen, useThemePalette } from '@/components/ui/screen';
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTable } from '@/store/table-store';
 
 export default function HomeScreen() {
-  const tableId = useTableStore((s) => s.tableId);
-  const tableLabel = useTableStore((s) => s.tableLabel);
-  const clearTable = useTableStore((s) => s.clearTable);
-  const startShisha = useOrderStore((s) => s.startShisha);
-  const startTea = useOrderStore((s) => s.startTea);
+  const palette = useThemePalette();
   const router = useRouter();
+  const { table, clearTable } = useTable();
 
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
-
-  const cards = useMemo(
-    () => [
-      {
-        key: 'shisha' as const,
-        title: 'Shisha',
-        body: 'Build a custom bowl. Pick your fruits, mint, ice — choose the strength.',
-        icon: 'flame' as const,
-        cta: 'Begin shisha order',
-        onPress: () => {
-          haptics.medium();
-          startShisha();
-          router.push('/(ordering)/shisha' as never);
-        },
-      },
-      {
-        key: 'tea' as const,
-        title: 'Tea',
-        body: 'Choose Gong Fu or a single brew, then your tea, teaware, and temperature.',
-        icon: 'leaf' as const,
-        cta: 'Begin tea order',
-        onPress: () => {
-          haptics.medium();
-          startTea();
-          router.push('/(ordering)/tea' as never);
-        },
-      },
-    ],
-    [router, startShisha, startTea],
-  );
-
-  if (!tableId) return <Redirect href="/(access)" />;
+  const handleLeave = () => {
+    clearTable();
+    router.replace('/(access)');
+  };
 
   return (
-    <Screen scroll>
-      <View style={styles.header}>
-        <ThemedText style={styles.eyebrow}>Welcome to</ThemedText>
-        <ThemedText style={styles.brand}>The Tearoom</ThemedText>
-        <View style={[styles.tableBadge, { backgroundColor: palette.surfaceMuted }]}>
-          <ThemedText style={styles.tableLabel}>{tableLabel ?? tableId}</ThemedText>
-        </View>
-      </View>
-
-      <View style={styles.grid}>
-        {cards.map((card) => (
-          <Pressable
-            key={card.key}
-            onPress={card.onPress}
-            android_ripple={{ color: 'rgba(0,0,0,0.06)' }}
-            style={({ pressed }) => [
-              styles.card,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.border,
-                opacity: pressed ? 0.92 : 1,
-              },
-            ]}
-          >
-            <View style={[styles.iconWrap, { backgroundColor: palette.surfaceMuted }]}>
-              <IconSymbol name={card.icon} size={28} color={palette.primary} />
-            </View>
-            <ThemedText style={styles.cardTitle}>{card.title}</ThemedText>
-            <ThemedText style={[styles.cardBody, { color: palette.textMuted }]}>
-              {card.body}
+    <Screen>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <View style={[styles.tableTag, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <View style={[styles.dot, { backgroundColor: palette.primary }]} />
+            <ThemedText variant="small" rounded>
+              {table?.label ?? 'Table'}
             </ThemedText>
-            <View style={styles.cardCta}>
-              <ThemedText style={[styles.cardCtaText, { color: palette.primary }]}>
-                {card.cta}
-              </ThemedText>
-              <IconSymbol name="arrow.right.circle.fill" size={20} color={palette.primary} />
-            </View>
-          </Pressable>
-        ))}
-      </View>
+            <Pressable onPress={handleLeave} hitSlop={8}>
+              <Ionicons name="close" size={14} color={palette.textMuted} />
+            </Pressable>
+          </View>
 
-      <View style={styles.footer}>
-        <Button
-          label="Change table"
-          variant="ghost"
-          hapticOnPress="light"
-          onPress={() => {
-            clearTable();
-            router.replace('/(access)');
-          }}
-        />
-      </View>
+          <View style={{ marginTop: Spacing.xl }}>
+            <ThemedText variant="eyebrow" muted>
+              Choose your ritual
+            </ThemedText>
+            <ThemedText variant="display" rounded style={{ marginTop: Spacing.xs }}>
+              What will it be{'\n'}today?
+            </ThemedText>
+            <ThemedText variant="body" muted style={{ marginTop: Spacing.md, lineHeight: 24 }}>
+              Build a custom shisha bowl or step into the slow art of brewing tea. Each is its own little game.
+            </ThemedText>
+          </View>
+        </View>
+
+        <View style={styles.cards}>
+          <Card
+            onPress={() => router.push('/(ordering)/shisha/build')}
+            style={[styles.featureCard, { backgroundColor: palette.surfaceAlt }]}
+          >
+            <View style={styles.cardIcon}>
+              <MaterialCommunityIcons name="smoking-pipe" size={28} color={palette.accent} />
+            </View>
+            <View style={styles.cardBody}>
+              <ThemedText variant="eyebrow" muted>
+                Build your bowl
+              </ThemedText>
+              <ThemedText variant="title" rounded style={{ marginTop: 2 }}>
+                Shisha
+              </ThemedText>
+              <ThemedText variant="small" muted style={{ marginTop: Spacing.sm }}>
+                Mix flavors, dial in the heat, watch the smoke rise.
+              </ThemedText>
+            </View>
+            <View style={[styles.cardArrow, { backgroundColor: palette.background }]}>
+              <Ionicons name="arrow-forward" size={18} color={palette.text} />
+            </View>
+          </Card>
+
+          <Card
+            onPress={() => router.push('/(ordering)/tea/method')}
+            style={[styles.featureCard, { backgroundColor: palette.surface }]}
+          >
+            <View style={styles.cardIcon}>
+              <MaterialCommunityIcons name="tea" size={28} color={palette.primary} />
+            </View>
+            <View style={styles.cardBody}>
+              <ThemedText variant="eyebrow" muted>
+                Brew with intention
+              </ThemedText>
+              <ThemedText variant="title" rounded style={{ marginTop: 2 }}>
+                Tea
+              </ThemedText>
+              <ThemedText variant="small" muted style={{ marginTop: Spacing.sm }}>
+                Gong Fu or single brew. Choose leaves, vessels, temperature.
+              </ThemedText>
+            </View>
+            <View style={[styles.cardArrow, { backgroundColor: palette.background }]}>
+              <Ionicons name="arrow-forward" size={18} color={palette.text} />
+            </View>
+          </Card>
+        </View>
+
+        <View style={[styles.note, { borderColor: palette.border }]}>
+          <Ionicons name="leaf-outline" size={16} color={palette.textMuted} />
+          <ThemedText variant="small" muted style={{ flex: 1 }}>
+            Your order is sent straight to the bar. We&apos;ll bring it to {table?.label.toLowerCase() ?? 'your table'}.
+          </ThemedText>
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.xxl,
-    gap: Spacing.sm,
-  },
-  eyebrow: {
-    fontSize: 14,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    opacity: 0.55,
-  },
-  brand: {
-    fontFamily: Fonts.serif,
-    fontSize: 40,
-    lineHeight: 48,
-    fontWeight: '600',
-  },
-  tableBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
-    marginTop: Spacing.sm,
-  },
-  tableLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  grid: {
-    gap: Spacing.lg,
-  },
-  card: {
-    borderRadius: Radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.xl,
-    gap: Spacing.md,
-    overflow: 'hidden',
-  },
-  iconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 28,
-    lineHeight: 34,
-    fontWeight: '600',
-  },
-  cardBody: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  cardCta: {
+  scroll: { paddingTop: Spacing.lg, paddingBottom: Spacing.xxl, gap: Spacing.xxl },
+  header: {},
+  tableTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: Spacing.sm,
+    alignSelf: 'flex-start',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
   },
-  cardCtaText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  footer: {
-    marginTop: Spacing.xxl,
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  cards: { gap: Spacing.lg },
+  featureCard: {
+    minHeight: 160,
+    padding: Spacing.xl,
+    borderRadius: Radius.xl,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.lg,
+  },
+  cardIcon: {
+    width: 56, height: 56, borderRadius: Radius.lg,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.5)',
+  },
+  cardBody: { flex: 1 },
+  cardArrow: {
+    width: 40, height: 40, borderRadius: Radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  note: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    padding: Spacing.lg,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
   },
 });

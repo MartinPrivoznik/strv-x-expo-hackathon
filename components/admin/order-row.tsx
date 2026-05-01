@@ -1,11 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { StatusBadge } from '@/components/ui/badge';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useThemePalette } from '@/components/ui/screen';
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
 import { type Order } from '@/lib/firestore';
 
 type OrderRowProps = {
@@ -31,8 +31,7 @@ export const OrderRow = memo(function OrderRow({
   tableLabel,
   onPress,
 }: OrderRowProps) {
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const palette = useThemePalette();
 
   const summary = useMemo(() => {
     if (order.type === 'shisha') {
@@ -61,24 +60,23 @@ export const OrderRow = memo(function OrderRow({
     >
       <View style={styles.headerRow}>
         <View style={styles.titleBlock}>
-          <ThemedText style={styles.table}>{tableLabel ?? order.tableId}</ThemedText>
+          <ThemedText variant="subtitle" rounded style={{ fontWeight: '600' }}>
+            {tableLabel ?? order.tableId}
+          </ThemedText>
           <View style={styles.metaRow}>
-            <IconSymbol
-              name={order.type === 'shisha' ? 'flame' : 'leaf'}
+            <Ionicons
+              name={order.type === 'shisha' ? 'flame-outline' : 'leaf-outline'}
               size={14}
               color={palette.textMuted}
             />
-            <ThemedText style={[styles.metaText, { color: palette.textMuted }]}>
+            <ThemedText variant="micro" muted>
               {order.type === 'shisha' ? 'Shisha' : 'Tea'} · {formatRelative(ms)}
             </ThemedText>
           </View>
         </View>
         <StatusBadge status={order.status} />
       </View>
-      <ThemedText
-        style={[styles.summary, { color: palette.textMuted }]}
-        numberOfLines={2}
-      >
+      <ThemedText variant="small" muted numberOfLines={2}>
         {summary}
       </ThemedText>
     </Pressable>
@@ -101,23 +99,9 @@ const styles = StyleSheet.create({
     gap: 4,
     flex: 1,
   },
-  table: {
-    fontFamily: Fonts.serif,
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '600',
-  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  metaText: {
-    fontSize: 12,
-    letterSpacing: 0.3,
-  },
-  summary: {
-    fontSize: 13,
-    lineHeight: 19,
   },
 });

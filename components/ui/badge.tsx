@@ -20,9 +20,9 @@ export function StatusBadge({ status }: BadgeProps) {
   const palette = Colors[scheme];
 
   const tones: Record<OrderStatus, { bg: string; fg: string }> = {
-    pending: { bg: palette.warning + '22', fg: palette.warning },
-    preparing: { bg: palette.primary + '22', fg: palette.primary },
-    ready: { bg: palette.success + '22', fg: palette.success },
+    pending: { bg: palette.gold + '22', fg: palette.gold },
+    preparing: { bg: palette.accent + '22', fg: palette.accent },
+    ready: { bg: palette.accentSoft + '22', fg: palette.accent },
     cancelled: { bg: palette.danger + '22', fg: palette.danger },
   };
   const tone = tones[status];

@@ -2,120 +2,95 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
-  type SharedValue,
-  interpolate,
+  cancelAnimation,
   useAnimatedStyle,
-  useDerivedValue,
   useSharedValue,
+  withDelay,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useThemePalette } from '@/components/ui/screen';
 
-type SmokeProps = {
-  strength: number; // 1..10
+type Props = {
+  intensity: number; // 1..10
+  size?: number;
 };
 
-const PLUME_COUNT = 6;
+const PUFFS = 7;
 
-export function Smoke({ strength }: SmokeProps) {
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
-
-  // 0..1 normalised strength
-  const normalised = useDerivedValue(() => Math.min(1, Math.max(0, (strength - 1) / 9)));
+export function Smoke({ intensity, size = 220 }: Props) {
+  const palette = useThemePalette();
+  const ratio = (intensity - 1) / 9; // 0..1
 
   return (
-    <View style={styles.container} pointerEvents="none">
-      {Array.from({ length: PLUME_COUNT }).map((_, i) => (
-        <Plume
-          key={i}
-          index={i}
-          intensity={normalised}
-          color={scheme === 'dark' ? '#ffffff' : palette.text}
-        />
+    <View style={[styles.wrap, { width: size, height: size * 1.1 }]}>
+      {Array.from({ length: PUFFS }).map((_, i) => (
+        <Puff key={i} index={i} ratio={ratio} size={size} color={palette.text} />
       ))}
     </View>
   );
 }
 
-function Plume({
-  index,
-  intensity,
-  color,
-}: {
-  index: number;
-  intensity: SharedValue<number>;
-  color: string;
-}) {
+function Puff({ index, ratio, size, color }: { index: number; ratio: number; size: number; color: string }) {
   const t = useSharedValue(0);
 
   useEffect(() => {
-    t.value = withRepeat(
-      withTiming(1, { duration: 4200 + index * 230, easing: Easing.linear }),
-      -1,
-      false,
-    );
-  }, [t, index]);
-
-  const animated = useAnimatedStyle(() => {
-    const seed = (index * 73) % 100;
-    const xOffset = ((seed - 50) / 50) * 60; // -60..60
-    return {
-      transform: [
-        { translateY: interpolate(t.value, [0, 1], [40, -260]) },
-        { translateX: xOffset * t.value },
-        {
-          scale: interpolate(
-            t.value,
-            [0, 0.5, 1],
-            [
-              0.6 + intensity.value * 0.4,
-              0.9 + intensity.value * 0.7,
-              1.1 + intensity.value * 1.0,
-            ],
-          ),
-        },
-      ],
-      opacity: interpolate(
-        t.value,
-        [0, 0.2, 0.7, 1],
-        [0, 0.18 + intensity.value * 0.4, 0.06 + intensity.value * 0.2, 0],
+    cancelAnimation(t);
+    const duration = 2400 - ratio * 800; // faster at high intensity
+    t.value = 0;
+    t.value = withDelay(
+      index * (200 - ratio * 80),
+      withRepeat(
+        withTiming(1, { duration, easing: Easing.out(Easing.cubic) }),
+        -1,
+        false,
       ),
+    );
+    return () => cancelAnimation(t);
+  }, [ratio, index, t]);
+
+  const offsetX = (Math.sin(index * 1.7) * 0.4) * size * 0.25;
+  const baseSize = size * (0.18 + Math.random() * 0.12);
+
+  const style = useAnimatedStyle(() => {
+    const drift = Math.sin(t.value * Math.PI * 2 + index) * size * 0.06;
+    return {
+      opacity: ratio === 0 ? 0 : (1 - t.value) * (0.15 + ratio * 0.55),
+      transform: [
+        { translateX: offsetX + drift },
+        { translateY: -t.value * size * (0.7 + ratio * 0.4) },
+        { scale: 0.6 + t.value * (1.2 + ratio * 1.2) },
+      ],
     };
   });
 
-  const left = `${10 + ((index * 17) % 80)}%` as const;
-
   return (
     <Animated.View
+      pointerEvents="none"
       style={[
-        styles.plume,
+        styles.puff,
         {
+          width: baseSize,
+          height: baseSize,
+          borderRadius: baseSize,
           backgroundColor: color,
-          left,
         },
-        animated,
+        style,
       ]}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    height: 320,
-    width: '100%',
-    overflow: 'hidden',
+  wrap: {
     alignItems: 'center',
     justifyContent: 'flex-end',
+    overflow: 'hidden',
   },
-  plume: {
+  puff: {
     position: 'absolute',
-    bottom: 0,
-    width: 110,
-    height: 110,
-    borderRadius: 55,
+    bottom: 8,
+    opacity: 0.2,
   },
 });

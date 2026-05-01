@@ -1,190 +1,129 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Redirect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AdminEntrySheet } from '@/components/access/admin-entry-sheet';
-import { ScanOverlay } from '@/components/access/scan-overlay';
-import { PermissionPrompt } from '@/components/notifications/permission-prompt';
 import { Button } from '@/components/ui/button';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Screen, useThemePalette } from '@/components/ui/screen';
+import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { Radius, Spacing } from '@/constants/theme';
 import { getTableById } from '@/lib/firestore';
-import { useTableStore } from '@/store/table-store';
+import { useTable } from '@/store/table-store';
 
-type ParsedQr = { tableId: string };
-
-function parseQr(payload: string): ParsedQr | null {
-  try {
-    const json = JSON.parse(payload);
-    if (typeof json?.tableId === 'string' && json.tableId.length > 0) {
-      return { tableId: json.tableId };
-    }
-  } catch {
-    // not JSON — accept raw table id as fallback for printed plain-text codes
-    if (/^table-[\w-]+$/.test(payload)) return { tableId: payload };
-  }
-  return null;
-}
-
-export default function ScanScreen() {
-  const tableId = useTableStore((s) => s.tableId);
-  const setTable = useTableStore((s) => s.setTable);
+export default function AccessScreen() {
+  const palette = useThemePalette();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
-
-  const [permission, requestPermission] = useCameraPermissions();
+  const { setTable } = useTable();
   const [adminSheet, setAdminSheet] = useState(false);
-  const [manualOpen, setManualOpen] = useState(false);
-  const [manualInput, setManualInput] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const lockRef = useRef(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const shake = useSharedValue(0);
-  const shakeStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shake.value }],
+  const corner = useSharedValue(0);
+  useEffect(() => {
+    corner.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }),
+        withTiming(0, { duration: 1100, easing: Easing.inOut(Easing.quad) }),
+      ),
+      -1,
+      true,
+    );
+  }, [corner]);
+
+  const scanLineStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: corner.value * 200 }],
+    opacity: 0.3 + corner.value * 0.5,
   }));
 
-  const triggerShake = useCallback(() => {
-    shake.value = withSequence(
-      withTiming(-8, { duration: 60 }),
-      withTiming(8, { duration: 60 }),
-      withTiming(-6, { duration: 60 }),
-      withTiming(6, { duration: 60 }),
-      withTiming(0, { duration: 60 }),
-    );
-  }, [shake]);
-
-  const handleTable = useCallback(
-    async (rawTableId: string) => {
-      if (lockRef.current) return;
-      lockRef.current = true;
-      setBusy(true);
-      try {
-        const table = await getTableById(rawTableId);
-        if (!table) {
-          haptics.error();
-          triggerShake();
-          setErrorMsg(`Unknown table "${rawTableId}".`);
-          lockRef.current = false;
-          return;
-        }
-        haptics.success();
-        setTable(table.id, table.label);
-        router.replace('/(access)/home');
-      } catch (err) {
-        haptics.error();
-        setErrorMsg(err instanceof Error ? err.message : 'Failed to load table.');
-        lockRef.current = false;
-      } finally {
-        setBusy(false);
-      }
-    },
-    [router, setTable, triggerShake],
-  );
-
-  const onBarcode = useCallback(
-    ({ data }: { data: string }) => {
-      const parsed = parseQr(data);
-      if (!parsed) {
-        if (lockRef.current) return;
-        lockRef.current = true;
-        haptics.error();
-        triggerShake();
-        setErrorMsg('That QR code is not a valid table code.');
-        // unlock soon to allow another scan
-        setTimeout(() => {
-          lockRef.current = false;
-        }, 1200);
+  const handleSimulateScan = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const table = await getTableById('table-7');
+      if (!table) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setError('Table not found in Firestore. Run the seed script.');
         return;
       }
-      handleTable(parsed.tableId);
-    },
-    [handleTable, triggerShake],
-  );
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setTable(table.id, table.label);
+      router.replace('/(access)/home');
+    } catch (e) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError(e instanceof Error ? e.message : 'Failed to load table.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  if (tableId) return <Redirect href="/(access)/home" />;
-
-  if (!permission) {
-    return <View style={[styles.full, { backgroundColor: palette.background }]} />;
-  }
-
-  if (!permission.granted) {
-    return (
-      <PermissionPrompt
-        title="Camera access needed"
-        body="We use the camera to scan the QR code on your table. You can grant access here, or open Settings if you previously denied it."
-        cta={permission.canAskAgain ? 'Allow camera' : 'Open Settings'}
-        onRetry={permission.canAskAgain ? () => void requestPermission() : undefined}
-      />
-    );
-  }
+  const handleAdmin = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setAdminSheet(true);
+  };
 
   return (
-    <View style={styles.full}>
-      <CameraView
-        style={StyleSheet.absoluteFill}
-        facing="back"
-        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        onBarcodeScanned={busy ? undefined : onBarcode}
-      />
-      <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-        <ScanOverlay />
-      </Animated.View>
-
-      {/* Center prompt */}
-      <View pointerEvents="none" style={[styles.prompt, { paddingTop: insets.top + 24 }]}>
-        <Text style={styles.title}>Scan the QR code on your table</Text>
-        <Text style={styles.subtitle}>
-          {busy ? 'Loading table…' : 'Hold steady — we’ll do the rest.'}
-        </Text>
+    <Screen edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <ThemedText variant="eyebrow" muted align="center">
+          Welcome to
+        </ThemedText>
+        <ThemedText variant="display" rounded align="center" style={[styles.brand, { fontWeight: '700' }]}>
+          Cha · Hà
+        </ThemedText>
+        <ThemedText variant="small" muted align="center" style={styles.tagline}>
+          Tearoom & Shisha Lounge
+        </ThemedText>
       </View>
 
-      {/* Long-press fallback */}
-      <Pressable
-        onLongPress={() => {
-          haptics.light();
-          setManualOpen(true);
-        }}
-        style={styles.longPressArea}
-        accessibilityLabel="Long press for manual entry"
-      />
+      <View style={styles.scanArea}>
+        <View style={[styles.frame, { borderColor: palette.border }]}>
+          <View style={[styles.corner, styles.tl, { borderColor: palette.primary }]} />
+          <View style={[styles.corner, styles.tr, { borderColor: palette.primary }]} />
+          <View style={[styles.corner, styles.bl, { borderColor: palette.primary }]} />
+          <View style={[styles.corner, styles.br, { borderColor: palette.primary }]} />
+          <Animated.View
+            style={[styles.scanLine, { backgroundColor: palette.primary }, scanLineStyle]}
+          />
+          <View style={styles.scanIcon}>
+            <Ionicons name="qr-code-outline" size={56} color={palette.textMuted} />
+          </View>
+        </View>
 
-      {/* Admin info button */}
-      <Pressable
-        onPress={() => {
-          haptics.light();
-          setAdminSheet(true);
-        }}
-        accessibilityLabel="Staff options"
-        style={[
-          styles.adminButton,
-          { bottom: insets.bottom + Spacing.lg, backgroundColor: 'rgba(255,255,255,0.85)' },
-        ]}
-        hitSlop={12}
-      >
-        <IconSymbol name="info.circle" size={26} color={palette.text} />
-      </Pressable>
+        <View style={styles.scanCopy}>
+          <ThemedText variant="subtitle" rounded align="center" style={{ fontWeight: '600' }}>
+            Scan the QR code on your table
+          </ThemedText>
+          <ThemedText variant="small" muted align="center" style={{ marginTop: Spacing.xs }}>
+            Each table has its own code so we can bring your order to the right place.
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={styles.actions}>
+        <Button
+          label={busy ? 'Loading…' : "I'm at a table"}
+          onPress={handleSimulateScan}
+          iconLeft={<Ionicons name="scan" size={18} color={palette.background} />}
+        />
+        <Pressable onPress={handleAdmin} style={styles.adminRow} hitSlop={12}>
+          <Ionicons name="information-circle-outline" size={16} color={palette.textMuted} />
+          <ThemedText variant="small" muted>
+            Staff
+          </ThemedText>
+        </Pressable>
+      </View>
 
       <AdminEntrySheet
         visible={adminSheet}
@@ -192,149 +131,69 @@ export default function ScanScreen() {
         onAdminLogin={() => router.push('/(admin)/login' as never)}
       />
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={manualOpen}
-        onRequestClose={() => setManualOpen(false)}
-        statusBarTranslucent
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setManualOpen(false)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={[
-              styles.modalCard,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.modalTitle, { color: palette.text }]}>
-              Enter table id
-            </Text>
-            <Text style={[styles.modalHint, { color: palette.textMuted }]}>
-              For testing only. Example: <Text style={{ fontWeight: '700' }}>table-1</Text>
-            </Text>
-            <TextInput
-              autoFocus
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={manualInput}
-              onChangeText={setManualInput}
-              placeholder="table-1"
-              placeholderTextColor={palette.textMuted}
-              style={[
-                styles.input,
-                {
-                  color: palette.text,
-                  backgroundColor: palette.surfaceMuted,
-                  borderColor: palette.border,
-                },
-              ]}
-            />
-            <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
-              <Button
-                label="Cancel"
-                variant="ghost"
-                onPress={() => setManualOpen(false)}
-                style={{ flex: 1 }}
-              />
-              <Button
-                label="Continue"
-                onPress={() => {
-                  const id = manualInput.trim();
-                  if (!id) return;
-                  setManualOpen(false);
-                  setManualInput('');
-                  handleTable(id);
-                }}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
       <Toast
-        visible={!!errorMsg}
-        message={errorMsg ?? ''}
+        visible={!!error}
+        message={error ?? ''}
         variant="error"
-        onDismiss={() => setErrorMsg(null)}
+        onDismiss={() => setError(null)}
       />
-    </View>
+    </Screen>
   );
 }
 
+const FRAME_SIZE = 240;
+
 const styles = StyleSheet.create({
-  full: { flex: 1, backgroundColor: '#000' },
-  prompt: {
+  header: {
+    paddingTop: Spacing.xl,
+    alignItems: 'center',
+  },
+  brand: { marginTop: Spacing.xs },
+  tagline: { marginTop: Spacing.xs, letterSpacing: 1 },
+  scanArea: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xxl,
+  },
+  frame: {
+    width: FRAME_SIZE,
+    height: FRAME_SIZE,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  corner: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: Spacing.xl,
+    width: 32,
+    height: 32,
+    borderColor: 'red',
+  },
+  tl: { top: -1, left: -1, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: Radius.lg },
+  tr: { top: -1, right: -1, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: Radius.lg },
+  bl: { bottom: -1, left: -1, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: Radius.lg },
+  br: { bottom: -1, right: -1, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: Radius.lg },
+  scanLine: {
+    position: 'absolute',
+    top: 20,
+    left: 24,
+    right: 24,
+    height: 2,
+    borderRadius: 2,
+  },
+  scanIcon: { opacity: 0.5 },
+  scanCopy: { paddingHorizontal: Spacing.xl, maxWidth: 360 },
+  actions: {
+    paddingBottom: Spacing.lg,
+    gap: Spacing.lg,
+    alignItems: 'center',
+  },
+  adminRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  title: {
-    color: '#fff',
-    fontFamily: Fonts.serif,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  subtitle: {
-    color: 'rgba(255,255,255,0.85)',
-    fontFamily: Fonts.sans,
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  longPressArea: {
-    position: 'absolute',
-    top: '20%',
-    left: '15%',
-    right: '15%',
-    bottom: '20%',
-  },
-  adminButton: {
-    position: 'absolute',
-    right: Spacing.lg,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.xl,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.xl,
-    gap: Spacing.md,
-  },
-  modalTitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 20,
-    lineHeight: 26,
-    fontWeight: '600',
-  },
-  modalHint: { fontSize: 13 },
-  input: {
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    fontSize: 16,
-    fontFamily: Fonts.mono,
+    padding: Spacing.sm,
   },
 });

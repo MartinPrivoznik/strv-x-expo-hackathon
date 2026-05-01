@@ -8,7 +8,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { OrderProvider } from '@/store/order-store';
+import { TableProvider } from '@/store/table-store';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -19,12 +22,9 @@ Notifications.setNotificationHandler({
   }),
 });
 
-export const unstable_settings = {
-  anchor: '(access)',
-};
-
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const scheme = useColorScheme() ?? 'light';
+  const palette = Colors[scheme];
   const router = useRouter();
   const [queryClient] = useState(
     () =>
@@ -48,18 +48,40 @@ export default function RootLayout() {
     return () => sub.remove();
   }, [router]);
 
+  const navTheme = {
+    ...(scheme === 'dark' ? DarkTheme : DefaultTheme),
+    colors: {
+      ...(scheme === 'dark' ? DarkTheme : DefaultTheme).colors,
+      background: palette.background,
+      card: palette.background,
+      text: palette.text,
+      border: palette.border,
+      primary: palette.primary,
+    },
+  };
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="(access)" />
-              <Stack.Screen name="(ordering)" />
-              <Stack.Screen name="(admin)" />
-            </Stack>
-            <StatusBar style="auto" />
-          </ThemeProvider>
+          <TableProvider>
+            <OrderProvider>
+              <ThemeProvider value={navTheme}>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: palette.background },
+                  }}
+                >
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="(access)" />
+                  <Stack.Screen name="(ordering)" options={{ animation: 'slide_from_right' }} />
+                  <Stack.Screen name="(admin)" options={{ animation: 'slide_from_right' }} />
+                </Stack>
+                <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+              </ThemeProvider>
+            </OrderProvider>
+          </TableProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

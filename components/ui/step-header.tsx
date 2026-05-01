@@ -1,114 +1,70 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { Radius, Spacing } from '@/constants/theme';
+import { ThemedText } from '@/components/ui/text';
+import { useThemePalette } from '@/components/ui/screen';
 
-import { IconSymbol } from './icon-symbol';
-
-type StepHeaderProps = {
-  title: string;
-  subtitle?: string;
-  step?: number;
-  totalSteps?: number;
+type Props = {
+  step: number;
+  totalSteps: number;
+  eyebrow: string;
   onBack?: () => void;
 };
 
-export function StepHeader({
-  title,
-  subtitle,
-  step,
-  totalSteps,
-  onBack,
-}: StepHeaderProps) {
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+export function StepHeader({ step, totalSteps, eyebrow, onBack }: Props) {
+  const palette = useThemePalette();
   const router = useRouter();
 
   const handleBack = () => {
-    haptics.light();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (onBack) onBack();
     else router.back();
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.row}>
-        <Pressable
-          onPress={handleBack}
-          hitSlop={12}
-          accessibilityLabel="Go back"
-          android_ripple={{ color: 'rgba(0,0,0,0.06)', borderless: true, radius: 22 }}
-          style={styles.backBtn}
-        >
-          <IconSymbol name="chevron.left" size={24} color={palette.text} />
-        </Pressable>
-        {step && totalSteps ? (
-          <View
-            style={[
-              styles.stepPill,
-              { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
-            ]}
-          >
-            <ThemedText style={styles.stepText}>
-              Step {step} / {totalSteps}
-            </ThemedText>
-          </View>
-        ) : (
-          <View />
-        )}
+    <View style={styles.row}>
+      <Pressable onPress={handleBack} hitSlop={12} style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Ionicons name="chevron-back" size={20} color={palette.text} />
+      </Pressable>
+      <View style={styles.middle}>
+        <ThemedText variant="eyebrow" muted align="center">{eyebrow}</ThemedText>
+        <View style={styles.dots}>
+          {Array.from({ length: totalSteps }).map((_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.dot,
+                {
+                  backgroundColor: i < step ? palette.primary : palette.border,
+                  width: i === step - 1 ? 22 : 8,
+                },
+              ]}
+            />
+          ))}
+        </View>
       </View>
-      <ThemedText style={styles.title}>{title}</ThemedText>
-      {subtitle ? (
-        <ThemedText style={[styles.subtitle, { color: palette.textMuted }]}>
-          {subtitle}
-        </ThemedText>
-      ) : null}
+      <View style={styles.iconBtn} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.lg,
-    gap: Spacing.sm,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.lg,
+    gap: Spacing.md,
   },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 20,
+  iconBtn: {
+    width: 40, height: 40, borderRadius: Radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1,
   },
-  stepPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  stepText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  title: {
-    fontFamily: Fonts.serif,
-    fontSize: 30,
-    fontWeight: '600',
-    lineHeight: 36,
-  },
-  subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
+  middle: { flex: 1, alignItems: 'center', gap: 6 },
+  dots: { flexDirection: 'row', gap: 6 },
+  dot: { height: 8, borderRadius: 4 },
 });

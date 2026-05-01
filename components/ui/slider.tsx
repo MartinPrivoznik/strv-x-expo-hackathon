@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useState } from 'react';
+import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -8,122 +9,105 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { Colors, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { Radius, Spacing } from '@/constants/theme';
+import { useThemePalette } from '@/components/ui/screen';
 
-type SliderProps = {
+type Props = {
   value: number;
   min: number;
   max: number;
   step?: number;
-  onChange: (next: number) => void;
+  onChange: (value: number) => void;
+  trackColor?: string;
+  fillColor?: string;
 };
 
-export function Slider({ value, min, max, step = 1, onChange }: SliderProps) {
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+const TRACK_HEIGHT = 8;
+const KNOB_SIZE = 32;
 
+export function Slider({ value, min, max, step = 1, onChange, trackColor, fillColor }: Props) {
+  const palette = useThemePalette();
   const [width, setWidth] = useState(0);
-  const drag = useSharedValue(0);
-  const active = useSharedValue(0);
+  const knobX = useSharedValue(0);
   const lastEmitted = useSharedValue(value);
 
   const range = max - min;
 
-  const emit = useCallback(
-    (v: number) => {
-      onChange(v);
-      if (v === min || v === max) haptics.rigid();
-      else haptics.light();
-    },
-    [onChange, min, max],
-  );
-
-  // Sync the thumb to external `value` whenever it (or width) changes and we're not dragging.
-  useEffect(() => {
-    if (width <= 0) return;
-    if (active.value === 1) return;
-    const px = ((value - min) / range) * width;
-    drag.value = withSpring(px, { damping: 18, stiffness: 220 });
-    lastEmitted.value = value;
-  }, [value, width, min, range, drag, active, lastEmitted]);
-
-  const tap = Gesture.Tap().onEnd((e) => {
-    'worklet';
-    if (width <= 0) return;
-    const clamped = Math.max(0, Math.min(width, e.x));
-    const raw = (clamped / width) * range + min;
-    const next = Math.round(raw / step) * step;
-    drag.value = withSpring(((next - min) / range) * width, {
-      damping: 18,
-      stiffness: 220,
-    });
-    if (next !== lastEmitted.value) {
-      lastEmitted.value = next;
-      runOnJS(emit)(next);
+  // sync from props when width known
+  if (width > 0) {
+    const targetX = ((value - min) / range) * (width - KNOB_SIZE);
+    if (Math.abs(knobX.value - targetX) > 0.5 && lastEmitted.value !== value) {
+      knobX.value = targetX;
+      lastEmitted.value = value;
+    } else if (knobX.value === 0 && value !== min) {
+      knobX.value = targetX;
     }
-  });
+  }
 
+  const onLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    setWidth(w);
+    knobX.value = ((value - min) / range) * (w - KNOB_SIZE);
+  };
+
+  const emit = (val: number) => {
+    if (val !== lastEmitted.value) {
+      lastEmitted.value = val;
+      onChange(val);
+      if (val === min || val === max) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+      } else {
+        Haptics.selectionAsync();
+      }
+    }
+  };
+
+  const startX = useSharedValue(0);
   const pan = Gesture.Pan()
     .onBegin(() => {
-      'worklet';
-      active.value = withSpring(1);
+      startX.value = knobX.value;
     })
     .onUpdate((e) => {
-      'worklet';
-      if (width <= 0) return;
-      const clamped = Math.max(0, Math.min(width, e.x));
-      const raw = (clamped / width) * range + min;
-      const next = Math.round(raw / step) * step;
-      drag.value = ((next - min) / range) * width;
-      if (next !== lastEmitted.value) {
-        lastEmitted.value = next;
-        runOnJS(emit)(next);
-      }
-    })
-    .onFinalize(() => {
-      'worklet';
-      active.value = withSpring(0);
+      const next = Math.max(0, Math.min(width - KNOB_SIZE, startX.value + e.translationX));
+      knobX.value = next;
+      const ratio = next / (width - KNOB_SIZE);
+      const raw = min + ratio * range;
+      const stepped = Math.round(raw / step) * step;
+      runOnJS(emit)(stepped);
     });
+
+  const tap = Gesture.Tap().onEnd((e) => {
+    const next = Math.max(0, Math.min(width - KNOB_SIZE, e.x - KNOB_SIZE / 2));
+    knobX.value = withSpring(next, { damping: 18, stiffness: 220 });
+    const ratio = next / (width - KNOB_SIZE);
+    const raw = min + ratio * range;
+    const stepped = Math.round(raw / step) * step;
+    runOnJS(emit)(stepped);
+  });
 
   const composed = Gesture.Race(pan, tap);
 
-  const fillStyle = useAnimatedStyle(() => ({
-    width: drag.value,
+  const knobStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: knobX.value }],
   }));
 
-  const thumbStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: drag.value - 14 },
-      { scale: 1 + active.value * 0.15 },
-    ],
+  const fillStyle = useAnimatedStyle(() => ({
+    width: knobX.value + KNOB_SIZE / 2,
   }));
 
   return (
     <GestureDetector gesture={composed}>
-      <View
-        style={styles.wrapper}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      >
-        <View
-          style={[styles.track, { backgroundColor: palette.surfaceMuted }]}
-          pointerEvents="none"
-        >
-          <Animated.View
-            style={[styles.fill, { backgroundColor: palette.primary }, fillStyle]}
-          />
-        </View>
+      <View style={styles.container} onLayout={onLayout}>
+        <View style={[styles.track, { backgroundColor: trackColor ?? palette.border }]} />
+        <Animated.View
+          style={[styles.fill, { backgroundColor: fillColor ?? palette.primary }, fillStyle]}
+        />
         <Animated.View
           style={[
-            styles.thumb,
-            {
-              backgroundColor: palette.primary,
-              borderColor: palette.background,
-            },
-            thumbStyle,
+            styles.knob,
+            { backgroundColor: palette.surface, borderColor: palette.primary, shadowColor: palette.text },
+            knobStyle,
           ]}
-          pointerEvents="none"
         />
       </View>
     </GestureDetector>
@@ -131,27 +115,31 @@ export function Slider({ value, min, max, step = 1, onChange }: SliderProps) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    height: 44,
+  container: {
+    height: KNOB_SIZE,
     justifyContent: 'center',
     paddingVertical: Spacing.sm,
   },
   track: {
-    height: 6,
-    borderRadius: Radius.pill,
-    overflow: 'hidden',
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT,
+    width: '100%',
   },
   fill: {
-    height: '100%',
-    borderRadius: Radius.pill,
-  },
-  thumb: {
     position: 'absolute',
-    top: '50%',
-    marginTop: -14,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    left: 0,
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT,
+  },
+  knob: {
+    position: 'absolute',
+    width: KNOB_SIZE,
+    height: KNOB_SIZE,
+    borderRadius: Radius.pill,
     borderWidth: 3,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 4,
   },
 });

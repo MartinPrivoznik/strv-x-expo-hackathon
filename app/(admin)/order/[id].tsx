@@ -1,18 +1,17 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
+import { Screen, useThemePalette } from '@/components/ui/screen';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StepHeader } from '@/components/ui/step-header';
+import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { Colors, Radius, Spacing } from '@/constants/theme';
 import {
   type Order,
   type OrderStatus,
@@ -24,12 +23,16 @@ import {
 import { ingredientLabel } from '@/lib/shisha';
 import { TEA_GROUP_LABELS } from '@/lib/teas';
 
-const TEAWARE_LABEL = { glass: 'Glass set', clay: 'Clay set', decorated: 'Decorated set' } as const;
+const TEAWARE_LABEL = {
+  glass: 'Glass set',
+  clay: 'Clay set',
+  decorated: 'Decorated set',
+} as const;
 
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const router = useRouter();
+  const palette = useThemePalette();
 
   const [order, setOrder] = useState<Order | null | 'loading'>('loading');
   const [table, setTable] = useState<Table | null>(null);
@@ -62,17 +65,46 @@ export default function OrderDetailScreen() {
       if (!id) throw new Error('No order id');
       await updateOrderStatus(id, status);
     },
-    onSuccess: () => haptics.success(),
+    onSuccess: () =>
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
     onError: (err) => {
-      haptics.error();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setError(err instanceof Error ? err.message : 'Failed to update');
     },
   });
 
+  const Header = ({ title, subtitle }: { title: string; subtitle?: string }) => (
+    <View style={styles.headerWrap}>
+      <View style={styles.headerRow}>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.back();
+          }}
+          hitSlop={12}
+          style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
+          <Ionicons name="chevron-back" size={20} color={palette.text} />
+        </Pressable>
+        <View style={{ flex: 1 }} />
+      </View>
+      <View style={styles.headerCopy}>
+        <ThemedText variant="display" rounded>
+          {title}
+        </ThemedText>
+        {subtitle ? (
+          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+            {subtitle}
+          </ThemedText>
+        ) : null}
+      </View>
+    </View>
+  );
+
   if (order === 'loading') {
     return (
       <Screen>
-        <StepHeader title="Order" />
+        <Header title="Order" />
         <View style={{ gap: Spacing.md }}>
           <Skeleton height={28} width="40%" />
           <Skeleton height={120} radius={Radius.lg} />
@@ -86,9 +118,9 @@ export default function OrderDetailScreen() {
   if (!order) {
     return (
       <Screen>
-        <StepHeader title="Order not found" />
-        <ThemedText style={{ color: palette.textMuted }}>
-          This order doesn’t exist or was removed.
+        <Header title="Not found" />
+        <ThemedText variant="body" muted>
+          This order doesn&apos;t exist or was removed.
         </ThemedText>
       </Screen>
     );
@@ -98,73 +130,89 @@ export default function OrderDetailScreen() {
   const tableLabel = table?.label ?? order.tableId;
 
   return (
-    <Screen scroll>
-      <StepHeader title={tableLabel} subtitle={order.type === 'shisha' ? 'Shisha order' : 'Tea order'} />
+    <Screen>
+      <Header
+        title={tableLabel}
+        subtitle={order.type === 'shisha' ? 'Shisha order' : 'Tea order'}
+      />
 
-      <View
-        style={[
-          styles.statusCard,
-          { backgroundColor: palette.surface, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.statusRow}>
-          <ThemedText style={[styles.eyebrow, { color: palette.textMuted }]}>
-            Current status
-          </ThemedText>
-          <StatusBadge status={order.status} />
-        </View>
-        <ThemedText style={[styles.timestamp, { color: palette.textMuted }]}>
-          Placed {order.createdAt.toDate().toLocaleString()}
-        </ThemedText>
-      </View>
-
-      {order.type === 'shisha' ? (
-        <ShishaSummary order={order} palette={palette} />
-      ) : (
-        <TeaSummary order={order} palette={palette} />
-      )}
-
-      {!isCancelled ? (
-        <View style={styles.actions}>
-          {order.status !== 'preparing' && order.status !== 'ready' ? (
-            <Button
-              label="Mark as preparing"
-              size="lg"
-              loading={mutate.isPending && mutate.variables === 'preparing'}
-              hapticOnPress={null}
-              onPress={() => mutate.mutate('preparing')}
-            />
-          ) : null}
-          {order.status !== 'ready' ? (
-            <Button
-              label="Mark as ready"
-              size="lg"
-              variant="secondary"
-              loading={mutate.isPending && mutate.variables === 'ready'}
-              hapticOnPress={null}
-              onPress={() => mutate.mutate('ready')}
-            />
-          ) : null}
-          <Button
-            label="Cancel order"
-            variant="danger"
-            loading={mutate.isPending && mutate.variables === 'cancelled'}
-            hapticOnPress={null}
-            onPress={() => mutate.mutate('cancelled')}
-          />
-        </View>
-      ) : (
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View
           style={[
-            styles.tombstone,
-            { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+            styles.statusCard,
+            { backgroundColor: palette.surface, borderColor: palette.border },
           ]}
         >
-          <ThemedText style={[styles.tombstoneText, { color: palette.textMuted }]}>
-            This order has been cancelled.
+          <View style={styles.statusRow}>
+            <ThemedText variant="eyebrow" muted>
+              Current status
+            </ThemedText>
+            <StatusBadge status={order.status} />
+          </View>
+          <ThemedText variant="small" muted>
+            Placed {order.createdAt.toDate().toLocaleString()}
           </ThemedText>
         </View>
-      )}
+
+        {order.type === 'shisha' ? (
+          <ShishaSummary order={order} palette={palette} />
+        ) : (
+          <TeaSummary order={order} palette={palette} />
+        )}
+
+        {!isCancelled ? (
+          <View style={styles.actions}>
+            {order.status !== 'preparing' && order.status !== 'ready' ? (
+              <Button
+                label={
+                  mutate.isPending && mutate.variables === 'preparing'
+                    ? 'Updating…'
+                    : 'Mark as preparing'
+                }
+                disabled={mutate.isPending}
+                haptic={false}
+                onPress={() => mutate.mutate('preparing')}
+              />
+            ) : null}
+            {order.status !== 'ready' ? (
+              <Button
+                label={
+                  mutate.isPending && mutate.variables === 'ready'
+                    ? 'Updating…'
+                    : 'Mark as ready'
+                }
+                variant="secondary"
+                disabled={mutate.isPending}
+                haptic={false}
+                onPress={() => mutate.mutate('ready')}
+              />
+            ) : null}
+            <Button
+              label={
+                mutate.isPending && mutate.variables === 'cancelled'
+                  ? 'Cancelling…'
+                  : 'Cancel order'
+              }
+              variant="ghost"
+              disabled={mutate.isPending}
+              haptic={false}
+              onPress={() => mutate.mutate('cancelled')}
+              style={{ borderColor: palette.danger }}
+            />
+          </View>
+        ) : (
+          <View
+            style={[
+              styles.tombstone,
+              { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+            ]}
+          >
+            <ThemedText variant="small" muted>
+              This order has been cancelled.
+            </ThemedText>
+          </View>
+        )}
+      </ScrollView>
 
       <Toast
         visible={!!error}
@@ -183,10 +231,7 @@ function ShishaSummary({
   order: Extract<Order, { type: 'shisha' }>;
   palette: typeof Colors.light;
 }) {
-  const entries = Object.entries(order.payload.ingredients) as [
-    Parameters<typeof ingredientLabel>[0],
-    number,
-  ][];
+  const entries = Object.entries(order.payload.ingredients) as [string, number][];
   return (
     <View
       style={[
@@ -194,14 +239,14 @@ function ShishaSummary({
         { backgroundColor: palette.surface, borderColor: palette.border },
       ]}
     >
-      <ThemedText style={[styles.cardTitle, { color: palette.textMuted }]}>
+      <ThemedText variant="eyebrow" muted>
         Bowl composition
       </ThemedText>
       <View style={{ gap: 6 }}>
         {entries.map(([id, percent]) => (
           <View key={id} style={styles.row}>
-            <ThemedText style={styles.rowLabel}>{ingredientLabel(id)}</ThemedText>
-            <ThemedText style={[styles.rowValue, { color: palette.primary }]}>
+            <ThemedText variant="body">{ingredientLabel(id)}</ThemedText>
+            <ThemedText variant="body" rounded color={palette.accent} style={{ fontWeight: '600' }}>
               {percent}%
             </ThemedText>
           </View>
@@ -209,8 +254,8 @@ function ShishaSummary({
       </View>
       <View style={[styles.divider, { backgroundColor: palette.border }]} />
       <View style={styles.row}>
-        <ThemedText style={styles.rowLabel}>Strength</ThemedText>
-        <ThemedText style={[styles.rowValue, { color: palette.primary }]}>
+        <ThemedText variant="body">Strength</ThemedText>
+        <ThemedText variant="body" rounded color={palette.accent} style={{ fontWeight: '600' }}>
           {order.payload.strength} / 10
         </ThemedText>
       </View>
@@ -233,7 +278,7 @@ function TeaSummary({
         { backgroundColor: palette.surface, borderColor: palette.border },
       ]}
     >
-      <ThemedText style={[styles.cardTitle, { color: palette.textMuted }]}>
+      <ThemedText variant="eyebrow" muted>
         Tea details
       </ThemedText>
       <View style={{ gap: 6 }}>
@@ -258,13 +303,38 @@ function Detail({
 }) {
   return (
     <View style={styles.row}>
-      <ThemedText style={styles.rowLabel}>{label}</ThemedText>
-      <ThemedText style={[styles.rowValue, { color: palette.primary }]}>{value}</ThemedText>
+      <ThemedText variant="body">{label}</ThemedText>
+      <ThemedText variant="body" rounded color={palette.accent} style={{ fontWeight: '600' }}>
+        {value}
+      </ThemedText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  headerWrap: {
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.lg,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    paddingBottom: Spacing.md,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  headerCopy: {
+    paddingTop: Spacing.xs,
+  },
+  scroll: {
+    paddingBottom: Spacing.xxxl,
+    gap: Spacing.lg,
+  },
   statusCard: {
     padding: Spacing.lg,
     borderRadius: Radius.lg,
@@ -276,41 +346,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  timestamp: {
-    fontSize: 13,
-  },
   card: {
-    marginTop: Spacing.lg,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     gap: Spacing.md,
   },
-  cardTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  rowLabel: {
-    fontSize: 15,
-  },
-  rowValue: {
-    fontFamily: Fonts.serif,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '600',
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -318,17 +363,12 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: Spacing.sm,
-    marginTop: Spacing.xl,
+    marginTop: Spacing.sm,
   },
   tombstone: {
-    marginTop: Spacing.xl,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
-  },
-  tombstoneText: {
-    fontSize: 14,
-    fontWeight: '600',
   },
 });

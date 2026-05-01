@@ -1,8 +1,12 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { FirebaseError } from 'firebase/app';
 import { useCallback, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   StyleSheet,
   TextInput,
   View,
@@ -14,14 +18,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
-import { StepHeader } from '@/components/ui/step-header';
+import { Screen, useThemePalette } from '@/components/ui/screen';
+import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { signInAdmin } from '@/lib/auth';
 import { registerAdminPushToken } from '@/lib/notifications';
 
@@ -46,8 +47,8 @@ function authErrorMessage(err: unknown): string {
 }
 
 export default function AdminLoginScreen() {
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const palette = useThemePalette();
+  const router = useRouter();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -71,7 +72,7 @@ export default function AdminLoginScreen() {
 
   const onSubmit = async () => {
     if (!email.trim() || !password) {
-      haptics.error();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       triggerShake();
       setError('Enter both email and password.');
       return;
@@ -80,11 +81,11 @@ export default function AdminLoginScreen() {
     setError(null);
     try {
       const user = await signInAdmin(email.trim(), password);
-      haptics.success();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await registerAdminPushToken(user.uid);
       // The (admin) layout will redirect to /orders once auth state propagates.
     } catch (err) {
-      haptics.error();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       triggerShake();
       setError(authErrorMessage(err));
     } finally {
@@ -98,7 +99,31 @@ export default function AdminLoginScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <StepHeader title="Staff sign in" subtitle="Manage incoming orders." />
+        <View style={styles.headerRow}>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}
+            hitSlop={12}
+            style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          >
+            <Ionicons name="chevron-back" size={20} color={palette.text} />
+          </Pressable>
+          <View style={{ flex: 1 }} />
+        </View>
+
+        <View style={styles.intro}>
+          <ThemedText variant="eyebrow" muted>
+            Staff
+          </ThemedText>
+          <ThemedText variant="display" rounded style={{ marginTop: Spacing.xs }}>
+            Sign in
+          </ThemedText>
+          <ThemedText variant="small" muted style={{ marginTop: Spacing.sm }}>
+            Manage incoming orders.
+          </ThemedText>
+        </View>
 
         <Animated.View
           style={[
@@ -108,7 +133,7 @@ export default function AdminLoginScreen() {
           ]}
         >
           <View style={{ gap: Spacing.xs }}>
-            <ThemedText style={[styles.label, { color: palette.textMuted }]}>
+            <ThemedText variant="eyebrow" muted>
               Email
             </ThemedText>
             <TextInput
@@ -131,7 +156,7 @@ export default function AdminLoginScreen() {
             />
           </View>
           <View style={{ gap: Spacing.xs }}>
-            <ThemedText style={[styles.label, { color: palette.textMuted }]}>
+            <ThemedText variant="eyebrow" muted>
               Password
             </ThemedText>
             <TextInput
@@ -154,10 +179,9 @@ export default function AdminLoginScreen() {
           </View>
 
           <Button
-            label="Sign in"
-            size="lg"
-            loading={submitting}
-            hapticOnPress={null}
+            label={submitting ? 'Signing in…' : 'Sign in'}
+            disabled={submitting}
+            haptic={false}
             onPress={onSubmit}
           />
         </Animated.View>
@@ -174,18 +198,28 @@ export default function AdminLoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: 'row',
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.lg,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  intro: {
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xl,
+  },
   card: {
-    marginTop: Spacing.lg,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     gap: Spacing.lg,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   input: {
     borderRadius: Radius.md,

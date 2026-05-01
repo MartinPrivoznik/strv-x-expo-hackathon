@@ -1,111 +1,134 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { CATEGORY_LABELS, TEAWARE, TEA_BY_ID } from '@/components/tea/teas';
+import { TeaLeaves } from '@/components/tea/tea-leaves';
 import { TeaTray } from '@/components/tea/tea-tray';
-import { ThemedText } from '@/components/themed-text';
+import { Teapot } from '@/components/tea/teapot';
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
+import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
+import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { Radius, Spacing } from '@/constants/theme';
 import { createOrder } from '@/lib/firestore';
-import { TEA_GROUP_LABELS } from '@/lib/teas';
-import { buildTeaPayload, useOrderStore } from '@/store/order-store';
-import { useTableStore } from '@/store/table-store';
-
-const PREP_LABEL = { gongfu: 'Gong Fu', single: 'Single Brew' } as const;
-const TEAWARE_LABEL = { glass: 'Glass set', clay: 'Clay set', decorated: 'Decorated set' } as const;
+import { useOrder } from '@/store/order-store';
+import { useTable } from '@/store/table-store';
 
 export default function TeaConfirmScreen() {
-  const builder = useOrderStore((s) => s.builder);
-  const reset = useOrderStore((s) => s.reset);
-  const tableId = useTableStore((s) => s.tableId);
+  const palette = useThemePalette();
   const router = useRouter();
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const { table } = useTable();
+  const { tea, resetTea } = useOrder();
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedTea = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
+  const selectedTeaware = TEAWARE.find((t) => t.id === tea.teaware);
+  const method = tea.method ?? 'gongfu';
 
   const submit = useMutation({
     mutationFn: async () => {
-      if (!builder || builder.type !== 'tea') throw new Error('Order not ready');
-      if (!tableId) throw new Error('No table assigned');
-      const payload = buildTeaPayload(builder);
-      if (!payload) throw new Error('Selection is incomplete');
-      return createOrder({ tableId, type: 'tea', payload });
-    },
-    onSuccess: (id) => {
-      haptics.success();
-      reset();
-      router.replace({
-        pathname: '/(ordering)/success',
-        params: { type: 'tea', orderId: id },
+      if (!table) throw new Error('No table assigned');
+      if (!selectedTea) throw new Error('Pick a tea first');
+      if (!tea.teaware) throw new Error('Pick teaware first');
+      return createOrder({
+        tableId: table.id,
+        type: 'tea',
+        payload: {
+          prep: method,
+          teaId: selectedTea.id,
+          teaName: selectedTea.name,
+          teaGroup: selectedTea.category,
+          teaware: tea.teaware,
+          temperatureC: tea.temperature,
+        },
       });
     },
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSubmitted(true);
+    },
     onError: (err) => {
-      haptics.error();
-      setError(err instanceof Error ? err.message : 'Failed to submit order');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError(err instanceof Error ? err.message : 'Failed to send order');
     },
   });
 
-  if (!builder || builder.type !== 'tea') return <Redirect href="/(ordering)/tea" />;
-  if (!builder.prep || !builder.teaId || !builder.teaware) {
-    return <Redirect href="/(ordering)/tea" />;
+  const handleConfirm = () => {
+    setError(null);
+    submit.mutate();
+  };
+
+  if (submitted) {
+    return <TeaSuccessView onDone={() => { resetTea(); router.replace('/(access)/home'); }} />;
   }
 
   return (
-    <Screen scroll>
-      <StepHeader
-        title="Review your tea"
-        subtitle="Confirm the details and we’ll begin the brew."
-        step={4}
-        totalSteps={4}
-      />
-
-      <TeaTray
-        prep={builder.prep}
-        teaName={builder.teaName ?? ''}
-        teaware={builder.teaware}
-        temperatureC={builder.temperatureC}
-      />
-
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.surface, borderColor: palette.border },
-        ]}
-      >
-        <Row label="Preparation" value={PREP_LABEL[builder.prep]} palette={palette} />
-        <Row label="Tea" value={builder.teaName ?? ''} palette={palette} />
-        <Row
-          label="Family"
-          value={builder.teaGroup ? TEA_GROUP_LABELS[builder.teaGroup] : '—'}
-          palette={palette}
-        />
-        <Row label="Teaware" value={TEAWARE_LABEL[builder.teaware]} palette={palette} />
-        <Row label="Temperature" value={`${builder.temperatureC}°C`} palette={palette} />
+    <Screen padded={false}>
+      <View style={styles.headerWrap}>
+        <StepHeader step={4} totalSteps={4} eyebrow="Tea · Step 4 of 4" />
       </View>
 
-      <View style={styles.actions}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <ThemedText variant="title" serif>
+            Your ritual
+          </ThemedText>
+          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+            Take a last look. We&apos;ll set the table just like this.
+          </ThemedText>
+        </View>
+
+        <TeaTray height={220}>
+          <View style={styles.trayContents}>
+            <View style={{ marginRight: Spacing.lg }}>
+              {selectedTea ? <TeaLeaves color={selectedTea.leafColor} size={90} /> : null}
+            </View>
+            <Teapot method={method} size={120} />
+          </View>
+        </TeaTray>
+
+        <View style={[styles.summary, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Row label="Method" value={method === 'gongfu' ? 'Gong Fu' : 'Single Brew'} />
+          {selectedTea ? (
+            <>
+              <Divider />
+              <Row label="Tea" value={selectedTea.name} />
+              <Row label="Family" value={CATEGORY_LABELS[selectedTea.category]} muted />
+              <Row label="Origin" value={selectedTea.origin} muted />
+            </>
+          ) : null}
+          {selectedTeaware ? (
+            <>
+              <Divider />
+              <Row label="Teaware" value={selectedTeaware.name} />
+            </>
+          ) : null}
+          <Divider />
+          <Row label="Water" value={`${tea.temperature}°C`} />
+          <Divider />
+          <Row label="Table" value={table?.label ?? 'Table'} />
+        </View>
+      </ScrollView>
+
+      <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
         <Button
-          label="Send order"
-          size="lg"
-          loading={submit.isPending}
-          hapticOnPress={null}
-          onPress={() => {
-            setError(null);
-            submit.mutate();
-          }}
-        />
-        <Button
-          label="Edit selection"
-          variant="ghost"
-          hapticOnPress="light"
-          disabled={submit.isPending}
-          onPress={() => router.back()}
+          label={submit.isPending ? 'Sending…' : 'Send to the bar'}
+          onPress={handleConfirm}
+          iconRight={<Ionicons name="checkmark" size={20} color={palette.background} />}
         />
       </View>
 
@@ -119,53 +142,102 @@ export default function TeaConfirmScreen() {
   );
 }
 
-function Row({
-  label,
-  value,
-  palette,
-}: {
-  label: string;
-  value: string;
-  palette: typeof Colors.light;
-}) {
+function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
   return (
     <View style={styles.row}>
-      <ThemedText style={[styles.rowLabel, { color: palette.textMuted }]}>
-        {label}
+      <ThemedText variant="eyebrow" muted>{label}</ThemedText>
+      <ThemedText variant="body" rounded muted={muted} style={{ fontWeight: '600' }}>
+        {value}
       </ThemedText>
-      <ThemedText style={[styles.rowValue, { color: palette.text }]}>{value}</ThemedText>
     </View>
   );
 }
 
+function Divider() {
+  const palette = useThemePalette();
+  return <View style={[styles.divider, { backgroundColor: palette.border }]} />;
+}
+
+function TeaSuccessView({ onDone }: { onDone: () => void }) {
+  const palette = useThemePalette();
+  const scale = useSharedValue(0);
+  const ring = useSharedValue(0);
+
+  useEffect(() => {
+    scale.value = withDelay(120, withSpring(1, { damping: 10, stiffness: 160 }));
+    ring.value = withDelay(80, withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) }));
+  }, [scale, ring]);
+
+  const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const ringStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 0.6 + ring.value * 0.6 }],
+    opacity: 1 - ring.value,
+  }));
+
+  return (
+    <Screen>
+      <View style={styles.successWrap}>
+        <View style={styles.checkArea}>
+          <Animated.View style={[styles.ring, { borderColor: palette.primary }, ringStyle]} />
+          <Animated.View style={[styles.check, { backgroundColor: palette.primary }, checkStyle]}>
+            <Ionicons name="leaf" size={42} color={palette.background} />
+          </Animated.View>
+        </View>
+
+        <ThemedText variant="display" serif align="center" style={{ marginTop: Spacing.xl }}>
+          Brewing now
+        </ThemedText>
+        <ThemedText variant="body" muted align="center" style={{ marginTop: Spacing.sm, maxWidth: 320 }}>
+          Water&apos;s on. We&apos;ll bring your tea to the table when it&apos;s ready.
+        </ThemedText>
+      </View>
+
+      <View style={[styles.footer, { borderTopColor: palette.border }]}>
+        <Button label="Back to menu" onPress={onDone} variant="secondary" />
+      </View>
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
-    marginTop: Spacing.lg,
+  headerWrap: { paddingHorizontal: Spacing.xl },
+  scroll: { paddingBottom: Spacing.xxxl, gap: Spacing.xl },
+  intro: { paddingHorizontal: Spacing.xl },
+  trayContents: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  summary: {
+    marginHorizontal: Spacing.xl,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: Spacing.sm,
+    borderWidth: 1,
+    gap: Spacing.xs,
   },
   row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.sm,
   },
-  rowLabel: {
-    fontSize: 13,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    fontWeight: '700',
+  divider: { height: 1 },
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
+    borderTopWidth: 1,
   },
-  rowValue: {
-    fontFamily: Fonts.serif,
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '600',
+  successWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl },
+  checkArea: { width: 160, height: 160, alignItems: 'center', justifyContent: 'center' },
+  ring: {
+    position: 'absolute',
+    width: 160, height: 160,
+    borderRadius: 80,
+    borderWidth: 2,
   },
-  actions: {
-    gap: Spacing.sm,
-    marginTop: Spacing.xl,
+  check: {
+    width: 96, height: 96, borderRadius: 48,
+    alignItems: 'center', justifyContent: 'center',
   },
 });

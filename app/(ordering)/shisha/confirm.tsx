@@ -1,115 +1,145 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
-import { ThemedText } from '@/components/themed-text';
+import { HookahCrown } from '@/components/shisha/hookah-crown';
+import { INGREDIENT_BY_ID } from '@/components/shisha/ingredients';
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
+import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
+import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { Radius, Spacing } from '@/constants/theme';
 import { createOrder } from '@/lib/firestore';
-import { ingredientLabel } from '@/lib/shisha';
-import { buildShishaPayload, useOrderStore } from '@/store/order-store';
-import { useTableStore } from '@/store/table-store';
+import { ingredientArrayToPercents } from '@/lib/shisha';
+import { ingredientPercentages, useOrder } from '@/store/order-store';
+import { useTable } from '@/store/table-store';
+
+const STRENGTH_LABEL = ['', 'Whisper', 'Soft', 'Easy', 'Mellow', 'Balanced', 'Warm', 'Bold', 'Strong', 'Fierce', 'Inferno'];
 
 export default function ShishaConfirmScreen() {
-  const builder = useOrderStore((s) => s.builder);
-  const reset = useOrderStore((s) => s.reset);
-  const tableId = useTableStore((s) => s.tableId);
+  const palette = useThemePalette();
   const router = useRouter();
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const { table } = useTable();
+  const { shisha, resetShisha } = useOrder();
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const breakdown = useMemo(() => {
+    const pct = ingredientPercentages(shisha.ingredients);
+    return Object.entries(pct)
+      .filter(([, v]) => v > 0)
+      .map(([id, v]) => ({ id: id as keyof typeof pct, percent: v }))
+      .sort((a, b) => b.percent - a.percent);
+  }, [shisha.ingredients]);
 
   const submit = useMutation({
     mutationFn: async () => {
-      if (!builder || builder.type !== 'shisha') throw new Error('Order not ready');
-      if (!tableId) throw new Error('No table assigned');
+      if (!table) throw new Error('No table assigned');
       return createOrder({
-        tableId,
+        tableId: table.id,
         type: 'shisha',
-        payload: buildShishaPayload(builder),
+        payload: {
+          ingredients: ingredientArrayToPercents(shisha.ingredients),
+          strength: shisha.strength,
+        },
       });
     },
-    onSuccess: (id) => {
-      haptics.success();
-      reset();
-      router.replace({
-        pathname: '/(ordering)/success',
-        params: { type: 'shisha', orderId: id },
-      });
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSubmitted(true);
     },
     onError: (err) => {
-      haptics.error();
-      setError(err instanceof Error ? err.message : 'Failed to submit order');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError(err instanceof Error ? err.message : 'Failed to send order');
     },
   });
 
-  if (!builder || builder.type !== 'shisha') return <Redirect href="/(ordering)/shisha" />;
+  const handleConfirm = () => {
+    setError(null);
+    submit.mutate();
+  };
 
-  const ingredientEntries = Object.entries(builder.ingredients) as [
-    Parameters<typeof ingredientLabel>[0],
-    number,
-  ][];
+  if (submitted) {
+    return <SuccessView onDone={() => { resetShisha(); router.replace('/(access)/home'); }} />;
+  }
 
   return (
-    <Screen scroll>
-      <StepHeader
-        title="Review and order"
-        subtitle="Check your selection. Tap order to send it to the bar."
-        step={3}
-        totalSteps={3}
-      />
-
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.surface, borderColor: palette.border },
-        ]}
-      >
-        <ThemedText style={[styles.sectionTitle, { color: palette.textMuted }]}>
-          Bowl composition
-        </ThemedText>
-        <View style={{ gap: 8 }}>
-          {ingredientEntries.map(([id, percent]) => (
-            <View key={id} style={styles.row}>
-              <ThemedText style={styles.rowLabel}>{ingredientLabel(id)}</ThemedText>
-              <ThemedText style={[styles.rowValue, { color: palette.primary }]}>
-                {percent}%
-              </ThemedText>
-            </View>
-          ))}
-        </View>
-        <View style={[styles.divider, { backgroundColor: palette.border }]} />
-        <View style={styles.row}>
-          <ThemedText style={styles.rowLabel}>Strength</ThemedText>
-          <ThemedText style={[styles.rowValue, { color: palette.primary }]}>
-            {builder.strength} / 10
-          </ThemedText>
-        </View>
+    <Screen padded={false}>
+      <View style={styles.headerWrap}>
+        <StepHeader step={3} totalSteps={3} eyebrow="Shisha · Step 3 of 3" />
       </View>
 
-      <View style={styles.actions}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>Almost ready</ThemedText>
+          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+            Take a last look. We&apos;ll prepare it just like this.
+          </ThemedText>
+        </View>
+
+        <View style={styles.summaryCard}>
+          <View style={[styles.bowlMini, { backgroundColor: palette.surfaceAlt }]}>
+            <HookahCrown ingredients={shisha.ingredients} scale={0.7} />
+          </View>
+
+          <View style={{ gap: Spacing.md, paddingTop: Spacing.lg }}>
+            <ThemedText variant="eyebrow" muted>Composition</ThemedText>
+            {breakdown.map(({ id, percent }) => {
+              const ing = INGREDIENT_BY_ID[id];
+              return (
+                <View key={id} style={styles.breakdownRow}>
+                  <View style={styles.breakdownLabel}>
+                    <View style={[styles.swatch, { backgroundColor: ing.color }]} />
+                    <ThemedText variant="body" rounded>{ing.name}</ThemedText>
+                  </View>
+                  <ThemedText variant="body" rounded style={{ fontWeight: '600' }}>{percent}%</ThemedText>
+                </View>
+              );
+            })}
+          </View>
+
+          <View style={[styles.divider, { backgroundColor: palette.border }]} />
+
+          <View style={styles.row}>
+            <ThemedText variant="eyebrow" muted>Heat</ThemedText>
+            <View style={styles.heatRight}>
+              <ThemedText variant="body" rounded style={{ fontWeight: '600' }}>
+                {STRENGTH_LABEL[shisha.strength]}
+              </ThemedText>
+              <View style={[styles.heatChip, { backgroundColor: palette.accent }]}>
+                <ThemedText variant="small" rounded color="#fff" style={{ fontWeight: '700' }}>
+                  {shisha.strength}
+                </ThemedText>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.row}>
+            <ThemedText variant="eyebrow" muted>Table</ThemedText>
+            <ThemedText variant="body" rounded style={{ fontWeight: '600' }}>
+              {table?.label ?? 'Table'}
+            </ThemedText>
+          </View>
+        </View>
+      </ScrollView>
+
+      <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
         <Button
-          label="Send order"
-          size="lg"
-          loading={submit.isPending}
-          hapticOnPress={null}
-          onPress={() => {
-            setError(null);
-            submit.mutate();
-          }}
-        />
-        <Button
-          label="Edit selection"
-          variant="ghost"
-          hapticOnPress="light"
-          disabled={submit.isPending}
-          onPress={() => router.back()}
+          label={submit.isPending ? 'Sending…' : 'Send to the bar'}
+          onPress={handleConfirm}
+          iconRight={<Ionicons name="checkmark" size={20} color={palette.background} />}
         />
       </View>
 
@@ -123,38 +153,99 @@ export default function ShishaConfirmScreen() {
   );
 }
 
+function SuccessView({ onDone }: { onDone: () => void }) {
+  const palette = useThemePalette();
+  const scale = useSharedValue(0);
+  const ring = useSharedValue(0);
+
+  useEffect(() => {
+    scale.value = withDelay(120, withSpring(1, { damping: 10, stiffness: 160 }));
+    ring.value = withDelay(80, withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) }));
+  }, [scale, ring]);
+
+  const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const ringStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 0.6 + ring.value * 0.6 }],
+    opacity: 1 - ring.value,
+  }));
+
+  return (
+    <Screen>
+      <View style={styles.successWrap}>
+        <View style={styles.checkArea}>
+          <Animated.View style={[styles.ring, { borderColor: palette.primary }, ringStyle]} />
+          <Animated.View style={[styles.check, { backgroundColor: palette.primary }, checkStyle]}>
+            <Ionicons name="checkmark" size={48} color={palette.background} />
+          </Animated.View>
+        </View>
+
+        <ThemedText variant="display" rounded align="center" style={{ marginTop: Spacing.xl, fontWeight: '700' }}>
+          On its way
+        </ThemedText>
+        <ThemedText variant="body" muted align="center" style={{ marginTop: Spacing.sm, maxWidth: 320 }}>
+          We&apos;re preparing your bowl. Settle in — it&apos;ll find you in a few minutes.
+        </ThemedText>
+      </View>
+
+      <View style={[styles.footer, { borderTopColor: palette.border }]}>
+        <Button label="Back to menu" onPress={onDone} variant="secondary" />
+      </View>
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+  headerWrap: { paddingHorizontal: Spacing.xl },
+  scroll: { paddingBottom: Spacing.xxxl, paddingHorizontal: Spacing.xl, gap: Spacing.xl },
+  intro: {},
+  summaryCard: {
     gap: Spacing.md,
   },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+  bowlMini: {
+    alignItems: 'center',
+    paddingVertical: Spacing.xl,
+    borderRadius: Radius.lg,
   },
+  breakdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  breakdownLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  swatch: { width: 14, height: 14, borderRadius: 7 },
+  divider: { height: 1, marginVertical: Spacing.sm },
   row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.xs,
   },
-  rowLabel: {
-    fontSize: 16,
+  heatRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  heatChip: {
+    minWidth: 32, height: 28, borderRadius: Radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: Spacing.sm,
   },
-  rowValue: {
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: Fonts.sans,
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
+    borderTopWidth: 1,
   },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: Spacing.sm,
+  successWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl },
+  checkArea: { width: 160, height: 160, alignItems: 'center', justifyContent: 'center' },
+  ring: {
+    position: 'absolute',
+    width: 160, height: 160,
+    borderRadius: 80,
+    borderWidth: 2,
   },
-  actions: {
-    gap: Spacing.sm,
-    marginTop: Spacing.xl,
+  check: {
+    width: 96, height: 96, borderRadius: 48,
+    alignItems: 'center', justifyContent: 'center',
   },
 });

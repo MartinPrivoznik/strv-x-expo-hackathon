@@ -1,96 +1,130 @@
-import { Redirect, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { TEA_BY_ID, TEAWARE } from '@/components/tea/teas';
+import { TeaLeaves } from '@/components/tea/tea-leaves';
 import { TeaTray } from '@/components/tea/tea-tray';
-import { TeawareCard } from '@/components/tea/teaware-card';
-import { ThemedText } from '@/components/themed-text';
+import { Teapot } from '@/components/tea/teapot';
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
+import { Screen, useThemePalette } from '@/components/ui/screen';
 import { Slider } from '@/components/ui/slider';
 import { StepHeader } from '@/components/ui/step-header';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
-import { type Teaware } from '@/lib/firestore';
-import { useOrderStore } from '@/store/order-store';
-
-const TEAWARE_OPTIONS: Teaware[] = ['glass', 'clay', 'decorated'];
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
+import { useOrder } from '@/store/order-store';
 
 export default function TeaSetupScreen() {
-  const builder = useOrderStore((s) => s.builder);
-  const setTeaware = useOrderStore((s) => s.setTeaware);
-  const setTemperature = useOrderStore((s) => s.setTemperature);
+  const palette = useThemePalette();
   const router = useRouter();
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const { tea, setTeaware, setTemperature } = useOrder();
 
-  if (!builder || builder.type !== 'tea') return <Redirect href="/(ordering)/tea" />;
-  if (!builder.prep || !builder.teaId) return <Redirect href="/(ordering)/tea" />;
-
-  const canContinue = !!builder.teaware;
+  const selectedTea = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
+  const method = tea.method ?? 'gongfu';
 
   return (
-    <Screen scroll>
-      <StepHeader
-        title="Prepare the tray"
-        subtitle="Pick the teaware and temperature for your brew."
-        step={3}
-        totalSteps={4}
-      />
-
-      <TeaTray
-        prep={builder.prep}
-        teaName={builder.teaName ?? ''}
-        teaware={builder.teaware}
-        temperatureC={builder.temperatureC}
-      />
-
-      <View style={styles.section}>
-        <ThemedText style={[styles.sectionTitle, { color: palette.textMuted }]}>
-          Teaware
-        </ThemedText>
-        <View style={styles.teawareRow}>
-          {TEAWARE_OPTIONS.map((tw) => (
-            <TeawareCard
-              key={tw}
-              teaware={tw}
-              selected={builder.teaware === tw}
-              onPress={() => {
-                haptics.light();
-                setTeaware(tw);
-              }}
-            />
-          ))}
-        </View>
+    <Screen padded={false}>
+      <View style={styles.headerWrap}>
+        <StepHeader step={3} totalSteps={4} eyebrow="Tea · Step 3 of 4" />
       </View>
 
-      <View style={styles.section}>
-        <ThemedText style={[styles.sectionTitle, { color: palette.textMuted }]}>
-          Water temperature
-        </ThemedText>
-        <View style={styles.tempRow}>
-          <ThemedText style={styles.tempEnd}>60°</ThemedText>
-          <ThemedText style={[styles.tempValue, { color: palette.primary }]}>
-            {builder.temperatureC}°C
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <ThemedText variant="title" serif>
+            Set the table
           </ThemedText>
-          <ThemedText style={styles.tempEnd}>100°</ThemedText>
+          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+            Choose your vessel and dial in the temperature.
+          </ThemedText>
         </View>
-        <Slider
-          value={builder.temperatureC}
-          min={60}
-          max={100}
-          step={1}
-          onChange={setTemperature}
-        />
-      </View>
 
-      <View style={styles.actions}>
+        <TeaTray height={220}>
+          <View style={styles.trayContents}>
+            <View style={{ marginRight: Spacing.lg }}>
+              {selectedTea ? <TeaLeaves color={selectedTea.leafColor} size={90} /> : null}
+            </View>
+            <Teapot method={method} size={120} />
+          </View>
+        </TeaTray>
+
+        <View style={styles.section}>
+          <ThemedText variant="eyebrow" muted style={{ paddingHorizontal: Spacing.xl }}>
+            Teaware
+          </ThemedText>
+          <View style={styles.teawareRow}>
+            {TEAWARE.map((tw) => {
+              const selected = tea.teaware === tw.id;
+              return (
+                <Pressable
+                  key={tw.id}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setTeaware(tw.id);
+                  }}
+                  style={[
+                    styles.teawareCard,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: selected ? palette.primary : palette.border,
+                      borderWidth: selected ? 2 : 1,
+                    },
+                  ]}
+                >
+                  <View style={[styles.teawareDot, { backgroundColor: tw.color }]}>
+                    <ThemedText style={{ fontSize: 22 }}>{tw.emoji}</ThemedText>
+                  </View>
+                  <ThemedText variant="small" rounded style={{ fontWeight: '600', marginTop: Spacing.sm }}>
+                    {tw.name}
+                  </ThemedText>
+                  <ThemedText variant="micro" muted style={{ marginTop: 2 }}>
+                    {tw.subtitle}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={[styles.section, styles.tempSection, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <View style={styles.tempHeader}>
+            <View>
+              <ThemedText variant="eyebrow" muted>Water</ThemedText>
+              <View style={styles.tempValue}>
+                <ThemedText variant="display" rounded style={{ fontWeight: '700' }}>
+                  {tea.temperature}
+                </ThemedText>
+                <ThemedText variant="subtitle" rounded muted>°C</ThemedText>
+              </View>
+            </View>
+            <View style={[styles.tempHint, { backgroundColor: palette.background }]}>
+              <Ionicons name="thermometer-outline" size={14} color={palette.text} />
+              <ThemedText variant="small" rounded>
+                {selectedTea ? `Suggested ${selectedTea.defaultTemp}°C` : '—'}
+              </ThemedText>
+            </View>
+          </View>
+          <Slider
+            value={tea.temperature}
+            min={60}
+            max={100}
+            step={1}
+            onChange={setTemperature}
+            fillColor={palette.accent}
+          />
+          <View style={styles.scaleRow}>
+            <ThemedText variant="micro" muted>60°</ThemedText>
+            <ThemedText variant="micro" muted>100°</ThemedText>
+          </View>
+        </View>
+      </ScrollView>
+
+      <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
         <Button
-          label="Continue"
-          size="lg"
-          disabled={!canContinue}
-          hapticOnPress="light"
+          label="Review your order"
           onPress={() => router.push('/(ordering)/tea/confirm')}
+          disabled={!tea.teaware}
+          iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
         />
       </View>
     </Screen>
@@ -98,38 +132,59 @@ export default function TeaSetupScreen() {
 }
 
 const styles = StyleSheet.create({
-  section: {
-    marginTop: Spacing.xl,
-    gap: Spacing.md,
+  headerWrap: { paddingHorizontal: Spacing.xl },
+  scroll: { paddingBottom: Spacing.xxxl, gap: Spacing.xl },
+  intro: { paddingHorizontal: Spacing.xl },
+  trayContents: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
+  section: { gap: Spacing.md },
   teawareRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
+    paddingHorizontal: Spacing.xl,
   },
-  tempRow: {
+  teawareCard: {
+    flex: 1,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    alignItems: 'flex-start',
+  },
+  teawareDot: {
+    width: 44, height: 44, borderRadius: Radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  tempSection: {
+    marginHorizontal: Spacing.xl,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+  },
+  tempHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  tempValue: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  tempHint: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+  },
+  scaleRow: {
+    flexDirection: 'row',
     justifyContent: 'space-between',
+    paddingHorizontal: 4,
   },
-  tempEnd: {
-    fontSize: 12,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    opacity: 0.55,
-  },
-  tempValue: {
-    fontFamily: Fonts.serif,
-    fontSize: 36,
-    lineHeight: 44,
-    fontWeight: '600',
-  },
-  actions: {
-    marginTop: Spacing.xxl,
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
+    borderTopWidth: 1,
   },
 });

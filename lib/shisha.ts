@@ -1,21 +1,21 @@
+import { INGREDIENT_BY_ID } from '@/components/shisha/ingredients';
 import { type ShishaIngredient } from './firestore';
 
-export type ShishaIngredientMeta = {
-  id: ShishaIngredient;
-  name: string;
-  emoji: string;
-};
+export function ingredientLabel(id: string): string {
+  return INGREDIENT_BY_ID[id as ShishaIngredient]?.name ?? id;
+}
 
-export const SHISHA_INGREDIENTS: ShishaIngredientMeta[] = [
-  { id: 'apple', name: 'Apple', emoji: '🍎' },
-  { id: 'mango', name: 'Mango', emoji: '🥭' },
-  { id: 'lemon', name: 'Lemon', emoji: '🍋' },
-  { id: 'grape', name: 'Grape', emoji: '🍇' },
-  { id: 'strawberry', name: 'Strawberry', emoji: '🍓' },
-  { id: 'mint', name: 'Mint', emoji: '🌿' },
-  { id: 'ice', name: 'Ice', emoji: '🧊' },
-];
-
-export function ingredientLabel(id: ShishaIngredient): string {
-  return SHISHA_INGREDIENTS.find((i) => i.id === id)?.name ?? id;
+/**
+ * Convert main's ordered-array ingredient list (each entry = 10%)
+ * into the percentage map used in the Firestore order payload.
+ */
+export function ingredientArrayToPercents(
+  ids: string[],
+): Partial<Record<ShishaIngredient, number>> {
+  const out: Partial<Record<ShishaIngredient, number>> = {};
+  for (const raw of ids) {
+    const id = raw as ShishaIngredient;
+    out[id] = (out[id] ?? 0) + 10;
+  }
+  return out;
 }

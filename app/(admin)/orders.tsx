@@ -1,31 +1,29 @@
+import { Ionicons } from '@expo/vector-icons';
 import { FlashList } from '@shopify/flash-list';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { getDocs } from 'firebase/firestore';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { FilterTabs } from '@/components/admin/filter-tabs';
 import { OrderRow } from '@/components/admin/order-row';
-import { ThemedText } from '@/components/themed-text';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Screen } from '@/components/ui/screen';
+import { Screen, useThemePalette } from '@/components/ui/screen';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useAdminPushRegistration } from '@/hooks/use-notifications';
+import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { useAdminPushRegistration } from '@/hooks/use-notifications';
 import { useOrders } from '@/hooks/use-orders';
 import { signOutAdmin } from '@/lib/auth';
 import { type Order, type OrdersFilter, type Table, tablesCollection } from '@/lib/firestore';
 import { unregisterAdminPushToken } from '@/lib/notifications';
-import { getDocs } from 'firebase/firestore';
 
 export default function AdminOrdersScreen() {
   const { user } = useAuth();
   const router = useRouter();
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const palette = useThemePalette();
 
   const [filter, setFilter] = useState<OrdersFilter>('all');
   const [tableMap, setTableMap] = useState<Record<string, string>>({});
@@ -58,15 +56,15 @@ export default function AdminOrdersScreen() {
 
   const onRowPress = useCallback(
     (order: Order) => {
-      haptics.light();
-      router.push(`/(admin)/order/${order.id}`);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      router.push(`/(admin)/order/${order.id}` as never);
     },
     [router],
   );
 
   const onLogout = useCallback(async () => {
     if (!user) return;
-    haptics.light();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await unregisterAdminPushToken(user.uid);
       await signOutAdmin();
@@ -96,24 +94,28 @@ export default function AdminOrdersScreen() {
     }
     return (
       <View style={styles.emptyWrap}>
-        <ThemedText style={styles.emptyTitle}>No orders</ThemedText>
-        <ThemedText style={[styles.emptyBody, { color: palette.textMuted }]}>
+        <ThemedText variant="title" rounded>
+          No orders
+        </ThemedText>
+        <ThemedText variant="small" muted align="center">
           {filter === 'all'
             ? 'Orders will appear here in real time as customers place them.'
-            : `No orders with status “${filter}”.`}
+            : `No orders with status "${filter}".`}
         </ThemedText>
       </View>
     );
-  }, [loading, filter, palette.textMuted]);
+  }, [loading, filter]);
 
   return (
     <Screen>
       <View style={styles.headerRow}>
         <View>
-          <ThemedText style={[styles.eyebrow, { color: palette.textMuted }]}>
+          <ThemedText variant="eyebrow" muted>
             Live orders
           </ThemedText>
-          <ThemedText style={styles.title}>Tearoom · Bar</ThemedText>
+          <ThemedText variant="title" rounded style={{ marginTop: 2 }}>
+            Tearoom · Bar
+          </ThemedText>
         </View>
         <Pressable
           onPress={onLogout}
@@ -122,7 +124,9 @@ export default function AdminOrdersScreen() {
           style={[styles.logoutBtn, { borderColor: palette.border }]}
           accessibilityLabel="Sign out"
         >
-          <ThemedText style={styles.logoutText}>Sign out</ThemedText>
+          <ThemedText variant="small" rounded>
+            Sign out
+          </ThemedText>
         </Pressable>
       </View>
 
@@ -162,10 +166,9 @@ export default function AdminOrdersScreen() {
         onDismiss={() => setLogoutError(null)}
       />
 
-      {/* Test-only: bell icon to indicate live */}
-      <View style={styles.liveIndicator} pointerEvents="none">
-        <IconSymbol name="bell.fill" size={14} color={palette.primary} />
-        <ThemedText style={[styles.liveText, { color: palette.primary }]}>
+      <View style={[styles.liveIndicator, { backgroundColor: palette.surface }]} pointerEvents="none">
+        <Ionicons name="radio-outline" size={14} color={palette.accent} />
+        <ThemedText variant="micro" color={palette.accent} style={styles.liveText}>
           Live
         </ThemedText>
       </View>
@@ -181,27 +184,11 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.md,
   },
-  eyebrow: {
-    fontSize: 12,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    fontWeight: '700',
-  },
-  title: {
-    fontFamily: Fonts.serif,
-    fontSize: 28,
-    lineHeight: 34,
-    fontWeight: '600',
-  },
   logoutBtn: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 8,
     borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  logoutText: {
-    fontSize: 13,
-    fontWeight: '600',
   },
   listWrap: {
     flex: 1,
@@ -212,17 +199,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.xxxl,
-  },
-  emptyTitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '600',
-  },
-  emptyBody: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
   },
   refreshing: {
     position: 'absolute',
@@ -239,10 +215,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.6)',
   },
   liveText: {
-    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
     textTransform: 'uppercase',

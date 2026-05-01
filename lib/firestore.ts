@@ -32,7 +32,12 @@ export type ShishaIngredient =
   | 'lemon'
   | 'grape'
   | 'strawberry'
+  | 'peach'
+  | 'watermelon'
+  | 'blueberry'
   | 'mint'
+  | 'basil'
+  | 'eucalyptus'
   | 'ice';
 
 export type ShishaPayload = {

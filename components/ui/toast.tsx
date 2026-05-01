@@ -56,7 +56,7 @@ export function Toast({
 
   const bg =
     variant === 'success'
-      ? palette.success
+      ? palette.accent
       : variant === 'info'
         ? palette.surface
         : palette.danger;

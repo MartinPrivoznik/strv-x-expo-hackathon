@@ -1,57 +1,40 @@
 import { type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
-import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Colors } from '@/constants/theme';
+import { Colors, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
-type ScreenProps = {
+type Props = {
   children: ReactNode;
-  scroll?: boolean;
-  edges?: Edge[];
-  style?: ViewStyle;
-  contentStyle?: ViewStyle;
+  edges?: ('top' | 'bottom' | 'left' | 'right')[];
+  style?: StyleProp<ViewStyle>;
+  padded?: boolean;
 };
 
-export function Screen({
-  children,
-  scroll = false,
-  edges = ['top', 'bottom', 'left', 'right'],
-  style,
-  contentStyle,
-}: ScreenProps) {
+export function Screen({ children, edges = ['top', 'bottom'], style, padded = true }: Props) {
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
 
   return (
-    <SafeAreaView
-      edges={edges}
-      style={[styles.root, { backgroundColor: palette.background }, style]}
-    >
-      {scroll ? (
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, contentStyle]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[styles.content, contentStyle]}>{children}</View>
-      )}
+    <SafeAreaView edges={edges} style={[styles.root, { backgroundColor: palette.background }]}>
+      <View style={[styles.inner, padded && styles.padded, style]}>{children}</View>
     </SafeAreaView>
   );
 }
 
+export function useThemePalette() {
+  const scheme = useColorScheme() ?? 'light';
+  return Colors[scheme];
+}
+
+export function useBottomInset() {
+  const insets = useSafeAreaInsets();
+  return Math.max(insets.bottom, Spacing.lg);
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: 20, paddingVertical: 16 },
-  scroll: { flex: 1 },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    paddingBottom: 32,
-  },
+  inner: { flex: 1 },
+  padded: { paddingHorizontal: Spacing.xl },
 });

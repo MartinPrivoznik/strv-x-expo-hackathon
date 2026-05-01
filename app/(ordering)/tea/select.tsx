@@ -1,193 +1,177 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
 
-import { Accordion } from '@/components/tea/accordion';
-import { ThemedText } from '@/components/themed-text';
+import { CATEGORY_DESCRIPTIONS, CATEGORY_LABELS, TEAS } from '@/components/tea/teas';
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
+import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
-import { type TeaGroup } from '@/lib/firestore';
-import { TEA_GROUP_LABELS, type TeaCatalogEntry, teasByGroup } from '@/lib/teas';
-import { useOrderStore } from '@/store/order-store';
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
+import { useOrder, type TeaCategory } from '@/store/order-store';
 
-const GROUP_ORDER: TeaGroup[] = ['green', 'oolong', 'puerh'];
-
-const GROUP_BLURB: Record<TeaGroup, string> = {
-  green: 'Bright, fresh, vegetal. Lower brewing temperatures.',
-  oolong: 'Floral to roasted. The most varied family.',
-  puerh: 'Earthy, aged, deep. Forgiving and warming.',
-};
+const ORDER: TeaCategory[] = ['green', 'oolong', 'puerh'];
 
 export default function TeaSelectScreen() {
-  const builder = useOrderStore((s) => s.builder);
-  const selectTea = useOrderStore((s) => s.selectTea);
+  const palette = useThemePalette();
   const router = useRouter();
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const { tea, selectTea } = useOrder();
+  const [open, setOpen] = useState<TeaCategory | null>(tea.category ?? 'green');
 
-  const [preview, setPreview] = useState<TeaCatalogEntry | null>(null);
-
-  if (!builder || builder.type !== 'tea') return <Redirect href="/(ordering)/tea" />;
-  if (!builder.prep) return <Redirect href="/(ordering)/tea" />;
+  const toggle = (cat: TeaCategory) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setOpen((prev) => (prev === cat ? null : cat));
+  };
 
   return (
-    <Screen scroll>
-      <StepHeader
-        title="Choose your tea"
-        subtitle="Tap a leaf to read its character. Confirm to continue."
-        step={2}
-        totalSteps={4}
-      />
-
-      <View style={styles.list}>
-        {GROUP_ORDER.map((group, idx) => (
-          <Accordion
-            key={group}
-            title={TEA_GROUP_LABELS[group]}
-            subtitle={GROUP_BLURB[group]}
-            initialOpen={idx === 0}
-          >
-            {teasByGroup(group).map((tea) => (
-              <Pressable
-                key={tea.id}
-                onPress={() => {
-                  haptics.light();
-                  setPreview(tea);
-                }}
-                android_ripple={{ color: 'rgba(0,0,0,0.06)' }}
-                style={({ pressed }) => [
-                  styles.teaRow,
-                  {
-                    borderColor: palette.border,
-                    backgroundColor: palette.background,
-                    opacity: pressed ? 0.92 : 1,
-                  },
-                ]}
-              >
-                <ThemedText style={styles.teaName}>{tea.name}</ThemedText>
-                <ThemedText
-                  numberOfLines={1}
-                  style={[styles.teaBlurb, { color: palette.textMuted }]}
-                >
-                  {tea.description}
-                </ThemedText>
-              </Pressable>
-            ))}
-          </Accordion>
-        ))}
+    <Screen padded={false}>
+      <View style={styles.headerWrap}>
+        <StepHeader step={2} totalSteps={4} eyebrow="Tea · Step 2 of 4" />
       </View>
 
-      <Modal
-        visible={!!preview}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPreview(null)}
-        statusBarTranslucent
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setPreview(null)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={[
-              styles.modalCard,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            {preview && (
-              <>
-                <ThemedText style={styles.modalTitle}>{preview.name}</ThemedText>
-                <ThemedText
-                  style={[styles.modalGroup, { color: palette.textMuted }]}
-                >
-                  {TEA_GROUP_LABELS[preview.group]}
-                </ThemedText>
-                <ThemedText style={styles.modalBody}>{preview.description}</ThemedText>
-                <View style={styles.modalActions}>
-                  <Button
-                    label="Back"
-                    variant="ghost"
-                    onPress={() => setPreview(null)}
-                    style={{ flex: 1 }}
-                  />
-                  <Button
-                    label="Choose this tea"
-                    onPress={() => {
-                      const t = preview;
-                      setPreview(null);
-                      haptics.medium();
-                      selectTea({ id: t.id, name: t.name, group: t.group });
-                      router.push('/(ordering)/tea/setup');
-                    }}
-                    style={{ flex: 1 }}
-                  />
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <ThemedText variant="title" serif>
+            Pick your leaves
+          </ThemedText>
+          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+            Three families. Tap a tea to choose it.
+          </ThemedText>
+        </View>
+
+        {ORDER.map((cat) => {
+          const isOpen = open === cat;
+          const teasInCat = TEAS.filter((t) => t.category === cat);
+          return (
+            <Animated.View
+              key={cat}
+              layout={LinearTransition.springify().damping(18).stiffness(180)}
+              style={[styles.section, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            >
+              <Pressable onPress={() => toggle(cat)} style={styles.sectionHeader}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText variant="subtitle" serif>{CATEGORY_LABELS[cat]}</ThemedText>
+                  <ThemedText variant="small" muted style={{ marginTop: 2 }}>
+                    {CATEGORY_DESCRIPTIONS[cat]}
+                  </ThemedText>
                 </View>
-              </>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+                <Ionicons
+                  name={isOpen ? 'chevron-up' : 'chevron-down'}
+                  size={20}
+                  color={palette.textMuted}
+                />
+              </Pressable>
+
+              {isOpen ? (
+                <Animated.View
+                  entering={FadeIn.duration(220)}
+                  exiting={FadeOut.duration(120)}
+                  style={styles.teaList}
+                >
+                  {teasInCat.map((t) => {
+                    const selected = tea.teaId === t.id;
+                    return (
+                      <Pressable
+                        key={t.id}
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                          selectTea(t.id, t.category);
+                        }}
+                        style={[
+                          styles.teaRow,
+                          {
+                            backgroundColor: selected ? palette.background : 'transparent',
+                            borderColor: selected ? palette.primary : palette.border,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.leafSwatch, { backgroundColor: t.leafColor }]} />
+                        <View style={{ flex: 1 }}>
+                          <ThemedText variant="body" rounded style={{ fontWeight: '600' }}>
+                            {t.name}
+                          </ThemedText>
+                          <ThemedText variant="micro" muted style={{ marginTop: 2 }}>
+                            {t.origin}
+                          </ThemedText>
+                          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+                            {t.description}
+                          </ThemedText>
+                        </View>
+                        {selected ? (
+                          <View style={[styles.check, { backgroundColor: palette.primary }]}>
+                            <Ionicons name="checkmark" size={14} color={palette.background} />
+                          </View>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </Animated.View>
+              ) : null}
+            </Animated.View>
+          );
+        })}
+      </ScrollView>
+
+      <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
+        <Button
+          label="Set up the brew"
+          onPress={() => router.push('/(ordering)/tea/setup')}
+          disabled={!tea.teaId}
+          iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
+        />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: Spacing.md },
-  teaRow: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 2,
-  },
-  teaName: {
-    fontFamily: Fonts.serif,
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '600',
-  },
-  teaBlurb: {
-    fontSize: 13,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.xl,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 420,
-    padding: Spacing.xl,
+  headerWrap: { paddingHorizontal: Spacing.xl },
+  scroll: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xxxl, gap: Spacing.md },
+  intro: { marginBottom: Spacing.sm },
+  section: {
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.lg,
     gap: Spacing.md,
   },
-  modalTitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '600',
-  },
-  modalGroup: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  modalBody: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  modalActions: {
-    flexDirection: 'row',
+  teaList: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
     gap: Spacing.sm,
-    marginTop: Spacing.sm,
+  },
+  teaRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    alignItems: 'flex-start',
+  },
+  leafSwatch: {
+    width: 36, height: 36, borderRadius: Radius.pill,
+    marginTop: 2,
+  },
+  check: {
+    width: 22, height: 22, borderRadius: 11,
+    alignItems: 'center', justifyContent: 'center',
+    marginTop: 4,
+  },
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
+    borderTopWidth: 1,
   },
 });

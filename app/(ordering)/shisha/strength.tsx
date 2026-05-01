@@ -1,85 +1,93 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { HookahCrown } from '@/components/shisha/hookah-crown';
 import { Smoke } from '@/components/shisha/smoke';
-import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Screen } from '@/components/ui/screen';
+import { Screen, useThemePalette } from '@/components/ui/screen';
 import { Slider } from '@/components/ui/slider';
 import { StepHeader } from '@/components/ui/step-header';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useOrderStore } from '@/store/order-store';
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
+import { useOrder } from '@/store/order-store';
+
+const LABELS = ['', 'Whisper', 'Soft', 'Easy', 'Mellow', 'Balanced', 'Warm', 'Bold', 'Strong', 'Fierce', 'Inferno'];
 
 export default function ShishaStrengthScreen() {
-  const builder = useOrderStore((s) => s.builder);
-  const setStrength = useOrderStore((s) => s.setStrength);
+  const palette = useThemePalette();
   const router = useRouter();
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const { shisha, setStrength } = useOrder();
 
-  if (!builder || builder.type !== 'shisha') return <Redirect href="/(ordering)/shisha" />;
-
-  const strength = builder.strength;
+  // Map 1..10 → 0..1 heat used by the HMS coal glow
+  const heat = (shisha.strength - 1) / 9;
 
   return (
-    <Screen>
-      <StepHeader
-        title="Set the strength"
-        subtitle="Slide to choose how strong the bowl burns."
-        step={2}
-        totalSteps={3}
-      />
-
-      <View style={styles.smokeContainer}>
-        <Smoke strength={strength} />
+    <Screen padded={false}>
+      <View style={styles.headerWrap}>
+        <StepHeader step={2} totalSteps={3} eyebrow="Shisha · Step 2 of 3" />
       </View>
 
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: palette.surface,
-            borderColor: palette.border,
-          },
-        ]}
-      >
-        <View style={styles.scaleRow}>
-          <ThemedText style={styles.scaleEnd}>Subtle</ThemedText>
-          <ThemedText style={[styles.value, { color: palette.primary }]}>
-            {strength}
-          </ThemedText>
-          <ThemedText style={styles.scaleEnd}>Bold</ThemedText>
+      <View style={styles.intro}>
+        <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
+          Set the heat
+        </ThemedText>
+        <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+          The HMS is on. Dial the coals from a whisper to an inferno.
+        </ThemedText>
+      </View>
+
+      <View style={styles.stage}>
+        {/* Smoke layer — centered above the HMS, behind the crown */}
+        <View style={styles.smokeWrap} pointerEvents="none">
+          <Smoke intensity={shisha.strength} size={260} />
         </View>
+        {/* Crown with HMS on top, coals glowing per heat */}
+        <View pointerEvents="none" style={styles.crownOnTop}>
+          <HookahCrown
+            ingredients={shisha.ingredients}
+            scale={0.95}
+            showHms
+            heat={heat}
+          />
+        </View>
+      </View>
+
+      <View style={[styles.controls, { borderColor: palette.border, backgroundColor: palette.surface }]}>
+        <View style={styles.valueRow}>
+          <View>
+            <ThemedText variant="eyebrow" muted>Heat</ThemedText>
+            <ThemedText variant="display" rounded style={{ fontWeight: '700' }}>
+              {shisha.strength}
+            </ThemedText>
+          </View>
+          <View style={[styles.label, { backgroundColor: palette.surfaceAlt }]}>
+            <ThemedText variant="small" rounded style={{ fontWeight: '600' }}>
+              {LABELS[shisha.strength]}
+            </ThemedText>
+          </View>
+        </View>
+
         <Slider
-          value={strength}
+          value={shisha.strength}
           min={1}
           max={10}
           step={1}
           onChange={setStrength}
+          fillColor={palette.accent}
         />
-        <View style={styles.tickRow}>
-          {Array.from({ length: 10 }).map((_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.tick,
-                {
-                  backgroundColor:
-                    i + 1 <= strength ? palette.primary : palette.border,
-                },
-              ]}
-            />
-          ))}
+
+        <View style={styles.scaleRow}>
+          <ThemedText variant="micro" muted>1</ThemedText>
+          <ThemedText variant="micro" muted>10</ThemedText>
         </View>
       </View>
 
-      <View style={styles.continueWrapper}>
+      <View style={[styles.footer, { borderTopColor: palette.border }]}>
         <Button
-          label="Continue"
-          size="lg"
-          hapticOnPress="light"
+          label="Review your order"
           onPress={() => router.push('/(ordering)/shisha/confirm')}
+          iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
         />
       </View>
     </Screen>
@@ -87,47 +95,49 @@ export default function ShishaStrengthScreen() {
 }
 
 const styles = StyleSheet.create({
-  smokeContainer: {
+  headerWrap: { paddingHorizontal: Spacing.xl },
+  intro: { paddingHorizontal: Spacing.xl },
+  stage: {
+    flex: 1,
     alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.lg,
   },
-  card: {
-    marginTop: Spacing.lg,
+  smokeWrap: {
+    position: 'absolute',
+    bottom: 100,
+  },
+  crownOnTop: {
+    marginBottom: Spacing.xs,
+  },
+  controls: {
+    marginHorizontal: Spacing.xl,
     padding: Spacing.lg,
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     gap: Spacing.md,
+  },
+  valueRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  label: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
   },
   scaleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 4,
   },
-  scaleEnd: {
-    fontSize: 12,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    opacity: 0.55,
-  },
-  value: {
-    fontFamily: Fonts.serif,
-    fontSize: 48,
-    lineHeight: 56,
-    fontWeight: '600',
-  },
-  tickRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  tick: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  continueWrapper: {
-    flex: 1,
-    justifyContent: 'flex-end',
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.lg,
     paddingBottom: Spacing.lg,
+    borderTopWidth: 1,
+    marginTop: Spacing.lg,
   },
 });

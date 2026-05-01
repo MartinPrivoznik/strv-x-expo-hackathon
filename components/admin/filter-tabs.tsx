@@ -1,9 +1,9 @@
+import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Colors, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { haptics } from '@/hooks/use-haptics';
+import { useThemePalette } from '@/components/ui/screen';
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
 import { type OrdersFilter } from '@/lib/firestore';
 
 const FILTERS: { key: OrdersFilter; label: string }[] = [
@@ -19,8 +19,7 @@ type FilterTabsProps = {
 };
 
 export function FilterTabs({ value, onChange }: FilterTabsProps) {
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const palette = useThemePalette();
 
   return (
     <View style={[styles.container, { backgroundColor: palette.surfaceMuted }]}>
@@ -31,19 +30,16 @@ export function FilterTabs({ value, onChange }: FilterTabsProps) {
             key={f.key}
             onPress={() => {
               if (active) return;
-              haptics.light();
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               onChange(f.key);
             }}
-            style={[
-              styles.tab,
-              active && { backgroundColor: palette.surface },
-            ]}
+            style={[styles.tab, active && { backgroundColor: palette.surface }]}
           >
             <ThemedText
-              style={[
-                styles.tabText,
-                { color: active ? palette.text : palette.textMuted },
-              ]}
+              variant="small"
+              rounded
+              color={active ? palette.text : palette.textMuted}
+              style={styles.tabText}
             >
               {f.label}
             </ThemedText>
@@ -68,7 +64,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
   },
   tabText: {
-    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.4,
   },

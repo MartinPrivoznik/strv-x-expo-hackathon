@@ -1,11 +1,10 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-import { ThemedText } from '../themed-text';
-import { Button } from '../ui/button';
+import { Button } from '@/components/ui/button';
+import { useThemePalette } from '@/components/ui/screen';
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
 
 type AdminEntrySheetProps = {
   visible: boolean;
@@ -14,8 +13,7 @@ type AdminEntrySheetProps = {
 };
 
 export function AdminEntrySheet({ visible, onClose, onAdminLogin }: AdminEntrySheetProps) {
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
+  const palette = useThemePalette();
   const insets = useSafeAreaInsets();
 
   return (
@@ -38,8 +36,10 @@ export function AdminEntrySheet({ visible, onClose, onAdminLogin }: AdminEntrySh
           ]}
         >
           <View style={[styles.handle, { backgroundColor: palette.border }]} />
-          <ThemedText style={styles.title}>Staff access</ThemedText>
-          <ThemedText style={styles.body}>
+          <ThemedText variant="title" rounded>
+            Staff access
+          </ThemedText>
+          <ThemedText variant="small" muted>
             Sign in to manage incoming orders.
           </ThemedText>
           <View style={styles.actions}>
@@ -49,7 +49,6 @@ export function AdminEntrySheet({ visible, onClose, onAdminLogin }: AdminEntrySh
                 onClose();
                 onAdminLogin();
               }}
-              size="lg"
             />
             <Button label="Cancel" variant="ghost" onPress={onClose} />
           </View>
@@ -78,16 +77,6 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: Radius.pill,
     marginBottom: Spacing.md,
-  },
-  title: {
-    fontFamily: Fonts.serif,
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '600',
-  },
-  body: {
-    fontSize: 14,
-    opacity: 0.7,
   },
   actions: {
     marginTop: Spacing.md,
