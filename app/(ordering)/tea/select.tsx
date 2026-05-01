@@ -18,6 +18,7 @@ import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
+import { formatCzk } from '@/lib/pricing';
 import { useOrder, type TeaCategory } from '@/store/order-store';
 
 const ORDER: TeaCategory[] = ['green', 'oolong', 'puerh'];
@@ -131,9 +132,24 @@ export default function TeaSelectScreen() {
                       >
                         <View style={[styles.leafSwatch, { backgroundColor: t.leafColor }]} />
                         <View style={{ flex: 1 }}>
-                          <ThemedText variant="body" rounded style={{ fontWeight: '600' }}>
-                            {t.name}
-                          </ThemedText>
+                          <View style={styles.teaNameRow}>
+                            <ThemedText
+                              variant="body"
+                              rounded
+                              style={{ fontWeight: '600', flex: 1 }}
+                              numberOfLines={1}
+                            >
+                              {t.name}
+                            </ThemedText>
+                            <ThemedText
+                              variant="small"
+                              rounded
+                              color={palette.accent}
+                              style={{ fontWeight: '700' }}
+                            >
+                              {formatCzk(t.priceCzk)}
+                            </ThemedText>
+                          </View>
                           <ThemedText variant="micro" muted style={{ marginTop: 2 }}>
                             {t.origin}
                           </ThemedText>
@@ -218,6 +234,11 @@ const styles = StyleSheet.create({
   leafSwatch: {
     width: 36, height: 36, borderRadius: Radius.pill,
     marginTop: 2,
+  },
+  teaNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   check: {
     width: 22, height: 22, borderRadius: 11,

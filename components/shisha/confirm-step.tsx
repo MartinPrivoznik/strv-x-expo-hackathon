@@ -14,6 +14,7 @@ import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
 import { Radius, Spacing } from '@/constants/theme';
 import { type CreateOrderInput, createOrder } from '@/lib/firestore';
+import { SHISHA_PRICE_CZK, formatCzk } from '@/lib/pricing';
 import { ingredientArrayToPercents } from '@/lib/shisha';
 import { ingredientPercentages, useOrder } from '@/store/order-store';
 import { useTable } from '@/store/table-store';
@@ -45,6 +46,9 @@ export function ConfirmStep({ onSubmitted }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const teaInOrder = !!(tea.method && tea.teaId && tea.category && tea.teaware);
+  const teaSelected = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
+  const teaPrice = teaInOrder && teaSelected ? teaSelected.priceCzk : 0;
+  const totalCzk = SHISHA_PRICE_CZK + teaPrice;
 
   const breakdown = useMemo(() => {
     const pct = ingredientPercentages(shisha.ingredients);
@@ -62,6 +66,7 @@ export function ConfirmStep({ onSubmitted }: Props) {
         input.shisha = {
           ingredients: ingredientArrayToPercents(shisha.ingredients),
           strength: shisha.strength,
+          priceCzk: SHISHA_PRICE_CZK,
         };
       }
       if (teaInOrder) {
@@ -73,6 +78,7 @@ export function ConfirmStep({ onSubmitted }: Props) {
           teaGroup: tea.category!,
           teaware: tea.teaware!,
           temperatureC: tea.temperature,
+          priceCzk: selected?.priceCzk ?? 0,
         };
       }
       return createOrder(input);
@@ -184,6 +190,30 @@ export function ConfirmStep({ onSubmitted }: Props) {
               </View>
             </>
           ) : null}
+
+          <View style={[styles.divider, { backgroundColor: palette.border }]} />
+          <View style={styles.priceRow}>
+            <ThemedText variant="body">Bowl</ThemedText>
+            <ThemedText variant="body" rounded muted>
+              {formatCzk(SHISHA_PRICE_CZK)}
+            </ThemedText>
+          </View>
+          {teaInOrder && teaSelected ? (
+            <View style={styles.priceRow}>
+              <ThemedText variant="body">{teaSelected.name}</ThemedText>
+              <ThemedText variant="body" rounded muted>
+                {formatCzk(teaSelected.priceCzk)}
+              </ThemedText>
+            </View>
+          ) : null}
+          <View style={[styles.totalRow, { borderTopColor: palette.border }]}>
+            <ThemedText variant="subtitle" rounded style={{ fontWeight: '700' }}>
+              Total
+            </ThemedText>
+            <ThemedText variant="subtitle" rounded color={palette.accent} style={{ fontWeight: '700' }}>
+              {formatCzk(totalCzk)}
+            </ThemedText>
+          </View>
         </View>
       </ScrollView>
 
@@ -261,6 +291,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.lg,
+    borderTopWidth: 1,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: Spacing.sm,
+    marginTop: Spacing.xs,
     borderTopWidth: 1,
   },
 });

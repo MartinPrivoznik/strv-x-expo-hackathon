@@ -9,6 +9,8 @@ export type Tea = {
   description: string;
   leafColor: string;
   defaultTemp: number;
+  /** Price in Czech koruna (CZK / Kč). */
+  priceCzk: number;
 };
 
 export const TEAS: Tea[] = [
@@ -20,6 +22,7 @@ export const TEAS: Tea[] = [
     description: 'Pan-fired green tea with chestnut sweetness and a flat, jade-green leaf.',
     leafColor: '#7FB893',
     defaultTemp: 70,
+    priceCzk: 80,
   },
   {
     id: 'gyokuro',
@@ -29,6 +32,7 @@ export const TEAS: Tea[] = [
     description: 'Shade-grown to deepen umami. Soft, marine, and grassy.',
     leafColor: '#3F5A45',
     defaultTemp: 60,
+    priceCzk: 120,
   },
   {
     id: 'sencha',
@@ -38,6 +42,7 @@ export const TEAS: Tea[] = [
     description: 'Bright and vegetal with a clean, refreshing finish.',
     leafColor: '#6FA078',
     defaultTemp: 75,
+    priceCzk: 60,
   },
   {
     id: 'shou-puerh',
@@ -47,6 +52,7 @@ export const TEAS: Tea[] = [
     description: 'Fully fermented, deep and earthy with notes of damp wood and cocoa.',
     leafColor: '#3A2A1F',
     defaultTemp: 95,
+    priceCzk: 90,
   },
   {
     id: 'sheng-puerh',
@@ -56,6 +62,7 @@ export const TEAS: Tea[] = [
     description: 'Raw and aged. Bright, floral, with a long, lingering bitterness.',
     leafColor: '#5C4A3A',
     defaultTemp: 95,
+    priceCzk: 110,
   },
   {
     id: 'tie-guan-yin',
@@ -65,6 +72,7 @@ export const TEAS: Tea[] = [
     description: 'Lightly oxidized oolong. Orchid aromatics and creamy finish.',
     leafColor: '#A6C36F',
     defaultTemp: 90,
+    priceCzk: 70,
   },
   {
     id: 'da-hong-pao',
@@ -74,6 +82,7 @@ export const TEAS: Tea[] = [
     description: 'Roasted rock oolong. Dark stone fruit, mineral depth, long finish.',
     leafColor: '#7A4B2A',
     defaultTemp: 95,
+    priceCzk: 120,
   },
   {
     id: 'mi-lan-xiang',
@@ -83,6 +92,7 @@ export const TEAS: Tea[] = [
     description: 'Honey orchid Dan Cong. Intensely floral with a honeyed texture.',
     leafColor: '#C97D60',
     defaultTemp: 95,
+    priceCzk: 100,
   },
 ];
 

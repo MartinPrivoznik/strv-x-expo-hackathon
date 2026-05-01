@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
+import { SHISHA_PRICE_CZK, formatCzk } from '@/lib/pricing';
 import { useOrder, type IngredientId } from '@/store/order-store';
 
 const COLUMNS = 4;
@@ -175,9 +176,16 @@ export function BuildStep({ onContinue, isActive }: Props) {
   return (
     <View style={styles.container}>
       <View style={styles.intro}>
-        <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
-          Build the bowl
-        </ThemedText>
+        <View style={styles.titleRow}>
+          <ThemedText variant="title" rounded style={{ fontWeight: '700', flex: 1 }}>
+            Build the bowl
+          </ThemedText>
+          <View style={[styles.pricePill, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <ThemedText variant="small" rounded color={palette.accent} style={{ fontWeight: '700' }}>
+              {formatCzk(SHISHA_PRICE_CZK)}
+            </ThemedText>
+          </View>
+        </View>
         <ThemedText variant="small" muted style={{ marginTop: 4 }}>
           Tap a flavor to throw it at the crown.
         </ThemedText>
@@ -282,6 +290,17 @@ export function BuildStep({ onContinue, isActive }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   intro: { paddingHorizontal: Spacing.xl, marginBottom: Spacing.md },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  pricePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
   stage: {
     alignItems: 'center',
     paddingTop: Spacing.sm,

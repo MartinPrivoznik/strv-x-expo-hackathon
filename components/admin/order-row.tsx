@@ -6,7 +6,8 @@ import { StatusBadge } from '@/components/ui/badge';
 import { useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
-import { type Order } from '@/lib/firestore';
+import { type Order, orderTotalCzk } from '@/lib/firestore';
+import { formatCzk } from '@/lib/pricing';
 
 type OrderRowProps = {
   order: Order;
@@ -84,7 +85,12 @@ export const OrderRow = memo(function OrderRow({
             </ThemedText>
           </View>
         </View>
-        <StatusBadge status={order.status} />
+        <View style={{ alignItems: 'flex-end', gap: 4 }}>
+          <StatusBadge status={order.status} />
+          <ThemedText variant="small" rounded color={palette.accent} style={{ fontWeight: '700' }}>
+            {formatCzk(orderTotalCzk(order))}
+          </ThemedText>
+        </View>
       </View>
       <ThemedText variant="small" muted numberOfLines={2}>
         {summary}

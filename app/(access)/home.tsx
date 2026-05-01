@@ -2,16 +2,19 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { TEAS } from '@/components/tea/teas';
 import { Card } from '@/components/ui/card';
 import { Screen, useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
+import { SHISHA_PRICE_CZK, formatCzk } from '@/lib/pricing';
 import { useTable } from '@/store/table-store';
 
 export default function HomeScreen() {
   const palette = useThemePalette();
   const router = useRouter();
   const { table, clearTable } = useTable();
+  const minTeaPrice = Math.min(...TEAS.map((t) => t.priceCzk));
 
   const handleLeave = () => {
     clearTable();
@@ -57,12 +60,19 @@ export default function HomeScreen() {
               <MaterialCommunityIcons name="smoking-pipe" size={28} color={palette.accent} />
             </View>
             <View style={styles.cardBody}>
-              <ThemedText variant="eyebrow" muted>
+              <ThemedText variant="eyebrow" muted numberOfLines={1}>
                 Build your bowl
               </ThemedText>
-              <ThemedText variant="title" rounded style={{ marginTop: 2 }}>
-                Shisha
-              </ThemedText>
+              <View style={styles.titleRow}>
+                <ThemedText variant="title" rounded numberOfLines={1} style={{ marginTop: 2, flexShrink: 1 }}>
+                  Shisha
+                </ThemedText>
+                <View style={[styles.pricePill, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                  <ThemedText variant="micro" rounded color={palette.accent} style={styles.priceText}>
+                    {formatCzk(SHISHA_PRICE_CZK)}
+                  </ThemedText>
+                </View>
+              </View>
               <ThemedText variant="small" muted style={{ marginTop: Spacing.sm }}>
                 Mix flavors, dial in the heat, watch the smoke rise.
               </ThemedText>
@@ -80,12 +90,19 @@ export default function HomeScreen() {
               <MaterialCommunityIcons name="tea" size={28} color={palette.primary} />
             </View>
             <View style={styles.cardBody}>
-              <ThemedText variant="eyebrow" muted>
+              <ThemedText variant="eyebrow" muted numberOfLines={1}>
                 Brew with intention
               </ThemedText>
-              <ThemedText variant="title" rounded style={{ marginTop: 2 }}>
-                Tea
-              </ThemedText>
+              <View style={styles.titleRow}>
+                <ThemedText variant="title" rounded numberOfLines={1} style={{ marginTop: 2, flexShrink: 1 }}>
+                  Tea
+                </ThemedText>
+                <View style={[styles.pricePill, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}>
+                  <ThemedText variant="micro" rounded color={palette.accent} style={styles.priceText}>
+                    from {formatCzk(minTeaPrice)}
+                  </ThemedText>
+                </View>
+              </View>
               <ThemedText variant="small" muted style={{ marginTop: Spacing.sm }}>
                 Gong Fu or single brew. Choose leaves, vessels, temperature.
               </ThemedText>
@@ -135,7 +152,23 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.5)',
   },
-  cardBody: { flex: 1 },
+  cardBody: { flex: 1, minWidth: 0 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  pricePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  priceText: {
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
   cardArrow: {
     width: 40, height: 40, borderRadius: Radius.pill,
     alignItems: 'center', justifyContent: 'center',

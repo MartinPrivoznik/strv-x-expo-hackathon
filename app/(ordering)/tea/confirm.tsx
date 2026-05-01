@@ -24,6 +24,7 @@ import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
 import { Radius, Spacing } from '@/constants/theme';
 import { type CreateOrderInput, createOrder } from '@/lib/firestore';
+import { SHISHA_PRICE_CZK, formatCzk } from '@/lib/pricing';
 import { ingredientArrayToPercents } from '@/lib/shisha';
 import { useOrder } from '@/store/order-store';
 import { useTable } from '@/store/table-store';
@@ -40,6 +41,8 @@ export default function TeaConfirmScreen() {
   const selectedTeaware = TEAWARE.find((t) => t.id === tea.teaware);
   const method = tea.method ?? 'gongfu';
   const shishaInOrder = shisha.ingredients.length > 0;
+  const teaPrice = selectedTea?.priceCzk ?? 0;
+  const totalCzk = teaPrice + (shishaInOrder ? SHISHA_PRICE_CZK : 0);
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -55,12 +58,14 @@ export default function TeaConfirmScreen() {
           teaGroup: selectedTea.category,
           teaware: tea.teaware,
           temperatureC: tea.temperature,
+          priceCzk: selectedTea.priceCzk,
         },
       };
       if (shishaInOrder) {
         input.shisha = {
           ingredients: ingredientArrayToPercents(shisha.ingredients),
           strength: shisha.strength,
+          priceCzk: SHISHA_PRICE_CZK,
         };
       }
       return createOrder(input);
@@ -168,6 +173,32 @@ export default function TeaConfirmScreen() {
               />
             </>
           ) : null}
+
+          <Divider />
+          {selectedTea ? (
+            <View style={styles.priceRow}>
+              <ThemedText variant="body">{selectedTea.name}</ThemedText>
+              <ThemedText variant="body" rounded muted>
+                {formatCzk(selectedTea.priceCzk)}
+              </ThemedText>
+            </View>
+          ) : null}
+          {shishaInOrder ? (
+            <View style={styles.priceRow}>
+              <ThemedText variant="body">Bowl</ThemedText>
+              <ThemedText variant="body" rounded muted>
+                {formatCzk(SHISHA_PRICE_CZK)}
+              </ThemedText>
+            </View>
+          ) : null}
+          <View style={[styles.totalRow, { borderTopColor: palette.border }]}>
+            <ThemedText variant="subtitle" rounded style={{ fontWeight: '700' }}>
+              Total
+            </ThemedText>
+            <ThemedText variant="subtitle" rounded color={palette.accent} style={{ fontWeight: '700' }}>
+              {formatCzk(totalCzk)}
+            </ThemedText>
+          </View>
         </View>
       </ScrollView>
 
@@ -290,6 +321,20 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   divider: { height: 1 },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: Spacing.sm,
+    marginTop: Spacing.xs,
+    borderTopWidth: 1,
+  },
   footer: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,

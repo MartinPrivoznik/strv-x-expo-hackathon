@@ -17,9 +17,11 @@ import {
   type OrderStatus,
   type Table,
   getTableById,
+  orderTotalCzk,
   subscribeOrder,
   updateOrderStatus,
 } from '@/lib/firestore';
+import { formatCzk } from '@/lib/pricing';
 import { ingredientLabel } from '@/lib/shisha';
 import { TEA_GROUP_LABELS } from '@/lib/teas';
 
@@ -164,6 +166,38 @@ export default function OrderDetailScreen() {
           <ShishaSummary shisha={order.shisha} palette={palette} />
         ) : null}
         {order.tea ? <TeaSummary tea={order.tea} palette={palette} /> : null}
+
+        <View
+          style={[
+            styles.totalCard,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          {order.shisha ? (
+            <View style={styles.priceRow}>
+              <ThemedText variant="body">Shisha</ThemedText>
+              <ThemedText variant="body" rounded muted>
+                {formatCzk(order.shisha.priceCzk ?? 0)}
+              </ThemedText>
+            </View>
+          ) : null}
+          {order.tea ? (
+            <View style={styles.priceRow}>
+              <ThemedText variant="body">{order.tea.teaName}</ThemedText>
+              <ThemedText variant="body" rounded muted>
+                {formatCzk(order.tea.priceCzk ?? 0)}
+              </ThemedText>
+            </View>
+          ) : null}
+          <View style={[styles.totalRow, { borderTopColor: palette.border }]}>
+            <ThemedText variant="subtitle" rounded style={{ fontWeight: '700' }}>
+              Total
+            </ThemedText>
+            <ThemedText variant="subtitle" rounded color={palette.accent} style={{ fontWeight: '700' }}>
+              {formatCzk(orderTotalCzk(order))}
+            </ThemedText>
+          </View>
+        </View>
 
         {!isFinal ? (
           <View style={styles.actions}>
@@ -381,6 +415,26 @@ const styles = StyleSheet.create({
   actions: {
     gap: Spacing.sm,
     marginTop: Spacing.sm,
+  },
+  totalCard: {
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: Spacing.sm,
+    marginTop: Spacing.xs,
+    borderTopWidth: 1,
   },
   tombstone: {
     padding: Spacing.lg,

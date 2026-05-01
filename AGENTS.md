@@ -214,15 +214,53 @@ tables/{tableId}
 
 orders/{orderId}
   - tableId: string
-  - type: "shisha" | "tea"
-  - status: "pending" | "preparing" | "ready" | "cancelled"
+  - status: "pending" | "preparing" | "ready" | "completed" | "cancelled"
   - createdAt: Timestamp
-  - payload: ShishaOrder | TeaOrder   # typed union
+  - shisha?: ShishaPayload  # optional — present if the order includes a bowl
+  - tea?: TeaPayload        # optional — present if the order includes tea
+  # at least one of shisha / tea must be set
+
+# ShishaPayload
+  - ingredients: { [ingredientId]: number }   # percentages e.g. { apple: 30 }
+  - strength: number                          # 1..10
+  - priceCzk: number                          # snapshot at order time (always 250)
+
+# TeaPayload
+  - prep: "gongfu" | "single"
+  - teaId: string
+  - teaName: string
+  - teaGroup: "green" | "puerh" | "oolong"
+  - teaware: "glass" | "clay" | "decorated"
+  - temperatureC: number                      # 60..100
+  - priceCzk: number                          # snapshot at order time, 60..120
 
 admins/{uid}
   - displayName: string
   - fcmTokens: string[]     # all active device tokens for this admin
 ```
+
+### Pricing
+
+Czech koruna (CZK / Kč). Integer values, no haléř.
+
+| Item | Price |
+| --- | --- |
+| Shisha bowl (any composition, any strength) | **250 Kč** flat |
+| Tea — Sencha | 60 Kč |
+| Tea — Tie Guan Yin | 70 Kč |
+| Tea — Dragon Well | 80 Kč |
+| Tea — Shou Pu-erh | 90 Kč |
+| Tea — Mi Lan Xiang | 100 Kč |
+| Tea — Sheng Pu-erh | 110 Kč |
+| Tea — Gyokuro | 120 Kč |
+| Tea — Da Hong Pao | 120 Kč |
+
+- Single source of truth: `SHISHA_PRICE_CZK` constant in [`lib/pricing.ts`](lib/pricing.ts) for shisha; `priceCzk` field on each entry in [`components/tea/teas.ts`](components/tea/teas.ts) for teas.
+- Always format prices with `formatCzk(amount)` from `lib/pricing.ts` (`"250 Kč"`, with a space before the symbol — Czech convention).
+- The `priceCzk` is **snapshotted into the order document** at submission time. Don't recompute totals from the catalog when displaying historical orders — read from `order.shisha.priceCzk` and `order.tea.priceCzk`.
+- Order total = `(order.shisha?.priceCzk ?? 0) + (order.tea?.priceCzk ?? 0)`. Use `orderTotalCzk(order)` from `lib/firestore.ts`.
+- Show the per-tea price in the tea selection list and the breakdown + total on every confirm screen and admin order detail.
+- When tea prices change, update only the catalog — historical orders keep their original price.
 
 ### Security Rules
 

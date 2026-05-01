@@ -43,6 +43,8 @@ export type ShishaIngredient =
 export type ShishaPayload = {
   ingredients: Partial<Record<ShishaIngredient, number>>;
   strength: number;
+  /** Price in Czech koruna at the moment of ordering. */
+  priceCzk: number;
 };
 
 export type TeaGroup = 'green' | 'puerh' | 'oolong';
@@ -56,6 +58,8 @@ export type TeaPayload = {
   teaGroup: TeaGroup;
   teaware: Teaware;
   temperatureC: number;
+  /** Price in Czech koruna at the moment of ordering. */
+  priceCzk: number;
 };
 
 export type Table = {
@@ -79,6 +83,10 @@ export function orderHasShisha(order: Order): order is Order & { shisha: ShishaP
 
 export function orderHasTea(order: Order): order is Order & { tea: TeaPayload } {
   return !!order.tea;
+}
+
+export function orderTotalCzk(order: Pick<Order, 'shisha' | 'tea'>): number {
+  return (order.shisha?.priceCzk ?? 0) + (order.tea?.priceCzk ?? 0);
 }
 
 export type Admin = {
