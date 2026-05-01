@@ -50,7 +50,7 @@ export default function HomeScreen() {
 
         <View style={styles.cards}>
           <Card
-            onPress={() => router.push('/(ordering)/shisha/build')}
+            onPress={() => router.push('/(ordering)/shisha')}
             style={[styles.featureCard, { backgroundColor: palette.surfaceAlt }]}
           >
             <View style={styles.cardIcon}>

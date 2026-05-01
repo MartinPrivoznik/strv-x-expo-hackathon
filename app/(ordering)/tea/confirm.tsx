@@ -82,7 +82,7 @@ export default function TeaConfirmScreen() {
 
   const handleAddShisha = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push('/(ordering)/shisha/build');
+    router.push('/(ordering)/shisha');
   };
 
   if (submitted) {

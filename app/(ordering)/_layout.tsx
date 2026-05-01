@@ -10,9 +10,10 @@ export default function OrderingLayout() {
         fullScreenGestureEnabled: false,
       }}
     >
-      <Stack.Screen name="shisha/build" />
-      <Stack.Screen name="shisha/strength" />
-      <Stack.Screen name="shisha/confirm" options={{ animation: 'fade' }} />
+      <Stack.Screen
+        name="shisha/index"
+        options={{ gestureEnabled: false, fullScreenGestureEnabled: false }}
+      />
       <Stack.Screen name="tea/method" />
       <Stack.Screen name="tea/select" />
       <Stack.Screen name="tea/setup" />

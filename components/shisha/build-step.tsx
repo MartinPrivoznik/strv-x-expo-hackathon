@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -11,14 +10,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FLAVOR_GROUPS, type FlavorGroupId } from '@/components/shisha/ingredients';
 import { GroupTabs } from '@/components/shisha/group-tabs';
 import { HookahCrown } from '@/components/shisha/hookah-crown';
 import { IngredientTile } from '@/components/shisha/ingredient-tile';
+import { FLAVOR_GROUPS, type FlavorGroupId } from '@/components/shisha/ingredients';
 import { ThrowParticle, type ThrowParticleSpec } from '@/components/shisha/throw-particle';
 import { Button } from '@/components/ui/button';
-import { Screen, useThemePalette } from '@/components/ui/screen';
-import { StepHeader } from '@/components/ui/step-header';
+import { useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useOrder, type IngredientId } from '@/store/order-store';
@@ -26,9 +24,14 @@ import { useOrder, type IngredientId } from '@/store/order-store';
 const COLUMNS = 4;
 const SCREEN = Dimensions.get('window');
 
-export default function ShishaBuildScreen() {
+type Props = {
+  onContinue: () => void;
+  /** True while this step is the visible page. Heavy interactions are gated to it. */
+  isActive: boolean;
+};
+
+export function BuildStep({ onContinue, isActive }: Props) {
   const palette = useThemePalette();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { shisha, addIngredient, undoIngredient, resetShisha } = useOrder();
 
@@ -48,7 +51,7 @@ export default function ShishaBuildScreen() {
     setParticles((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
-  // Crown anchor — we measure where the bowl opening sits in screen coords
+  // Crown anchor — measure where the bowl opening sits in screen coords
   const crownRef = useRef<View>(null);
   const [crownAnchor, setCrownAnchor] = useState<{ x: number; y: number } | null>(null);
 
@@ -58,6 +61,11 @@ export default function ShishaBuildScreen() {
       setCrownAnchor({ x: x + w / 2, y: y + h * 0.14 });
     });
   }, []);
+
+  // Re-measure on activation — paging changes the crown's screen position.
+  useEffect(() => {
+    if (isActive) requestAnimationFrame(measureCrown);
+  }, [isActive, measureCrown]);
 
   // Pulse the % when bowl tops up
   const pulse = useSharedValue(1);
@@ -75,6 +83,7 @@ export default function ShishaBuildScreen() {
 
   const handleThrow = useCallback(
     (id: IngredientId, emoji: string) => {
+      if (!isActive) return;
       if (isFull) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         return;
@@ -85,8 +94,6 @@ export default function ShishaBuildScreen() {
 
       const target = crownAnchor ?? { x: SCREEN.width / 2, y: SCREEN.height * 0.28 };
 
-      // Spawn a HANDFUL — 5-8 particles in a spread. Each particle independently
-      // hits or misses; the 10% mechanic still applies per tap.
       const count = 5 + Math.floor(Math.random() * 4);
       const baseId = `${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
       const handCenterX = SCREEN.width / 2 + (Math.random() - 0.5) * 80;
@@ -96,7 +103,6 @@ export default function ShishaBuildScreen() {
       for (let i = 0; i < count; i++) {
         const willMiss = Math.random() < 0.42;
 
-        // Jitter spawn around the "hand" position
         const startX = handCenterX + (Math.random() - 0.5) * 70;
         const startY = handY + (Math.random() - 0.5) * 24;
 
@@ -111,7 +117,7 @@ export default function ShishaBuildScreen() {
         const rotateDeg = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720);
         const duration = willMiss ? 880 + Math.random() * 220 : 700 + Math.random() * 180;
         const startDelay = i * 35 + Math.random() * 25;
-        const size = 30 + Math.random() * 14; // 30..44
+        const size = 30 + Math.random() * 14;
 
         burst.push({
           id: `${baseId}-${i}`,
@@ -130,10 +136,9 @@ export default function ShishaBuildScreen() {
       }
 
       setParticles((prev) => [...prev, ...burst]);
-      // Mechanic: ONE tap = +10% layer, regardless of how many particles missed visually
       addIngredient(id);
     },
-    [isFull, crownAnchor, insets.bottom, addIngredient],
+    [isActive, isFull, crownAnchor, insets.bottom, addIngredient],
   );
 
   const handleUndo = () => {
@@ -149,11 +154,9 @@ export default function ShishaBuildScreen() {
   };
 
   const onCrownLayout = (_e: LayoutChangeEvent) => {
-    // Layout settled — measure absolute screen position
     requestAnimationFrame(measureCrown);
   };
 
-  // Build grid rows
   const rows = useMemo(() => {
     const items = group.ingredients;
     const out: typeof items[] = [];
@@ -170,90 +173,103 @@ export default function ShishaBuildScreen() {
   }, [shisha.ingredients]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.background }}>
-      <Screen padded={false}>
-        <View style={styles.headerWrap}>
-          <StepHeader step={1} totalSteps={3} eyebrow="Shisha · Step 1 of 3" />
-        </View>
+    <View style={styles.container}>
+      <View style={styles.intro}>
+        <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
+          Build the bowl
+        </ThemedText>
+        <ThemedText variant="small" muted style={{ marginTop: 4 }}>
+          Tap a flavor to throw it at the crown.
+        </ThemedText>
+      </View>
 
-        <View style={styles.intro}>
+      <View style={styles.stage}>
+        <View ref={crownRef} onLayout={onCrownLayout} collapsable={false}>
+          <HookahCrown ingredients={shisha.ingredients} scale={0.85} />
+        </View>
+      </View>
+
+      <View style={styles.statusRow}>
+        <Animated.View
+          style={[
+            styles.percentChip,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+            percentStyle,
+          ]}
+        >
           <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
-            Build the bowl
+            {fillPercent}%
           </ThemedText>
-          <ThemedText variant="small" muted style={{ marginTop: 4 }}>
-            Tap a flavor to throw it at the crown.
+          <ThemedText variant="micro" muted>
+            {isFull ? 'crown packed' : `${10 - fillCount} left`}
           </ThemedText>
+        </Animated.View>
+
+        <View style={styles.actionsRight}>
+          <Pressable
+            onPress={handleUndo}
+            disabled={fillCount === 0}
+            style={[
+              styles.iconBtn,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+                opacity: fillCount === 0 ? 0.4 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="arrow-undo" size={16} color={palette.text} />
+          </Pressable>
+          <Pressable
+            onPress={handleReset}
+            disabled={fillCount === 0}
+            style={[
+              styles.iconBtn,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+                opacity: fillCount === 0 ? 0.4 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="refresh" size={16} color={palette.text} />
+          </Pressable>
         </View>
+      </View>
 
-        <View style={styles.stage}>
-          <View ref={crownRef} onLayout={onCrownLayout} collapsable={false}>
-            <HookahCrown ingredients={shisha.ingredients} scale={0.85} />
-          </View>
+      <View style={styles.flavorPanel}>
+        <GroupTabs groups={FLAVOR_GROUPS} active={activeGroup} onChange={setActiveGroup} />
+
+        <View style={styles.grid}>
+          {rows.map((row, ri) => (
+            <View key={ri} style={styles.gridRow}>
+              {row.map((ing) => (
+                <IngredientTile
+                  key={ing.id}
+                  ingredient={ing}
+                  count={counts[ing.id] ?? 0}
+                  disabled={isFull}
+                  onPress={() => handleThrow(ing.id, ing.emoji)}
+                />
+              ))}
+              {Array.from({ length: COLUMNS - row.length }).map((_, i) => (
+                <View key={`gap-${i}`} style={styles.gapCell} />
+              ))}
+            </View>
+          ))}
         </View>
+      </View>
 
-        <View style={styles.statusRow}>
-          <Animated.View style={[styles.percentChip, { backgroundColor: palette.surface, borderColor: palette.border }, percentStyle]}>
-            <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
-              {fillPercent}%
-            </ThemedText>
-            <ThemedText variant="micro" muted>
-              {isFull ? 'crown packed' : `${10 - fillCount} left`}
-            </ThemedText>
-          </Animated.View>
+      <View style={[styles.footer, { borderTopColor: palette.border }]}>
+        <Button
+          label={isFull ? 'Set the heat' : `Continue · ${fillPercent}%`}
+          onPress={onContinue}
+          disabled={!isFull}
+          iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
+        />
+      </View>
 
-          <View style={styles.actionsRight}>
-            <Pressable
-              onPress={handleUndo}
-              disabled={fillCount === 0}
-              style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border, opacity: fillCount === 0 ? 0.4 : 1 }]}
-            >
-              <Ionicons name="arrow-undo" size={16} color={palette.text} />
-            </Pressable>
-            <Pressable
-              onPress={handleReset}
-              disabled={fillCount === 0}
-              style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border, opacity: fillCount === 0 ? 0.4 : 1 }]}
-            >
-              <Ionicons name="refresh" size={16} color={palette.text} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.flavorPanel}>
-          <GroupTabs groups={FLAVOR_GROUPS} active={activeGroup} onChange={setActiveGroup} />
-
-          <View style={styles.grid}>
-            {rows.map((row, ri) => (
-              <View key={ri} style={styles.row}>
-                {row.map((ing) => (
-                  <IngredientTile
-                    key={ing.id}
-                    ingredient={ing}
-                    count={counts[ing.id] ?? 0}
-                    disabled={isFull}
-                    onPress={() => handleThrow(ing.id, ing.emoji)}
-                  />
-                ))}
-                {/* fill blank cells so single-row groups still align */}
-                {Array.from({ length: COLUMNS - row.length }).map((_, i) => (
-                  <View key={`gap-${i}`} style={styles.gapCell} />
-                ))}
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View style={[styles.footer, { borderTopColor: palette.border }]}>
-          <Button
-            label={isFull ? 'Set the heat' : `Continue · ${fillPercent}%`}
-            onPress={() => router.push('/(ordering)/shisha/strength')}
-            disabled={!isFull}
-            iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
-          />
-        </View>
-      </Screen>
-
-      {/* Particle overlay — full-screen, no padding/safe-area, screen-absolute coords */}
+      {/* Particle overlay — full-page absolute fill, screen-absolute coords */}
       <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
         {particles.map((p) => (
           <ThrowParticle key={p.id} particle={p} onComplete={removeParticle} />
@@ -264,7 +280,7 @@ export default function ShishaBuildScreen() {
 }
 
 const styles = StyleSheet.create({
-  headerWrap: { paddingHorizontal: Spacing.xl },
+  container: { flex: 1 },
   intro: { paddingHorizontal: Spacing.xl, marginBottom: Spacing.md },
   stage: {
     alignItems: 'center',
@@ -288,33 +304,23 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     borderWidth: 1,
   },
-  actionsRight: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
+  actionsRight: { flexDirection: 'row', gap: Spacing.sm },
   iconBtn: {
-    width: 40, height: 40,
+    width: 40,
+    height: 40,
     borderRadius: Radius.pill,
     borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   flavorPanel: {
     flex: 1,
     paddingHorizontal: Spacing.xl,
     gap: Spacing.md,
   },
-  grid: {
-    flex: 1,
-    gap: Spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  gapCell: {
-    flex: 1,
-    aspectRatio: 1,
-  },
+  grid: { flex: 1, gap: Spacing.sm },
+  gridRow: { flexDirection: 'row', gap: Spacing.sm },
+  gapCell: { flex: 1, aspectRatio: 1 },
   footer: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
