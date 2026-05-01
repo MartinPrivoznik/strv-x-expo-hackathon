@@ -9,7 +9,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius } from '@/constants/theme';
 import { useThemePalette } from '@/components/ui/screen';
 
 type Props = {
@@ -24,6 +24,11 @@ type Props = {
 
 const TRACK_HEIGHT = 8;
 const KNOB_SIZE = 32;
+// Generous touch area — taps up to ~16px above/below the track still register
+// on the slider instead of leaking through to a parent pager.
+const HITBOX_HEIGHT = 64;
+const KNOB_TOP = (HITBOX_HEIGHT - KNOB_SIZE) / 2;
+const FILL_TOP = (HITBOX_HEIGHT - TRACK_HEIGHT) / 2;
 
 export function Slider({ value, min, max, step = 1, onChange, trackColor, fillColor }: Props) {
   const palette = useThemePalette();
@@ -64,6 +69,10 @@ export function Slider({ value, min, max, step = 1, onChange, trackColor, fillCo
 
   const startX = useSharedValue(0);
   const pan = Gesture.Pan()
+    // Fail fast on vertical drags so a parent vertical scroll can take over,
+    // but otherwise grab horizontal pans aggressively before a parent pager does.
+    .activeOffsetX([-3, 3])
+    .failOffsetY([-12, 12])
     .onBegin(() => {
       startX.value = knobX.value;
     })
@@ -116,9 +125,8 @@ export function Slider({ value, min, max, step = 1, onChange, trackColor, fillCo
 
 const styles = StyleSheet.create({
   container: {
-    height: KNOB_SIZE,
+    height: HITBOX_HEIGHT,
     justifyContent: 'center',
-    paddingVertical: Spacing.sm,
   },
   track: {
     height: TRACK_HEIGHT,
@@ -128,11 +136,14 @@ const styles = StyleSheet.create({
   fill: {
     position: 'absolute',
     left: 0,
+    top: FILL_TOP,
     height: TRACK_HEIGHT,
     borderRadius: TRACK_HEIGHT,
   },
   knob: {
     position: 'absolute',
+    left: 0,
+    top: KNOB_TOP,
     width: KNOB_SIZE,
     height: KNOB_SIZE,
     borderRadius: Radius.pill,

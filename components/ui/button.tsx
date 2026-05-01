@@ -29,18 +29,22 @@ export const Button = forwardRef<View, Props>(function Button(
   const palette = useThemePalette();
   const pressed = useSharedValue(0);
 
-  const bg =
-    variant === 'primary' ? palette.accent
+  // Disabled buttons swap to muted palette so they read as inactive at a glance.
+  const bg = disabled
+    ? palette.surfaceMuted
+    : variant === 'primary' ? palette.accent
       : variant === 'secondary' ? palette.surface
       : 'transparent';
 
-  const fg =
-    variant === 'primary' ? '#FFFFFF'
+  const fg = disabled
+    ? palette.textMuted
+    : variant === 'primary' ? '#FFFFFF'
       : variant === 'secondary' ? palette.text
       : palette.text;
 
-  const border =
-    variant === 'secondary' ? palette.border
+  const border = disabled
+    ? palette.border
+    : variant === 'secondary' ? palette.border
       : variant === 'ghost' ? palette.border
       : 'transparent';
 
@@ -66,23 +70,25 @@ export const Button = forwardRef<View, Props>(function Button(
       disabled={disabled}
       style={[
         styles.base,
-        variant === 'primary' && Shadow.md,
+        variant === 'primary' && !disabled && Shadow.md,
         {
           backgroundColor: bg,
           borderColor: border,
-          borderWidth: variant === 'primary' ? 0 : 1,
-          opacity: disabled ? 0.45 : 1,
-          shadowColor: variant === 'primary' ? palette.accent : '#000',
+          borderWidth: disabled || variant !== 'primary' ? 1 : 0,
+          opacity: disabled ? 0.7 : 1,
+          shadowColor: !disabled && variant === 'primary' ? palette.accent : '#000',
         },
         animatedStyle,
         style,
       ]}
     >
-      {iconLeft ? <View style={styles.iconLeft}>{iconLeft}</View> : null}
+      {/* Icons inherit a hardcoded color from callers (e.g. white) which fades into
+          the muted disabled surface. Hiding them lets the label center cleanly. */}
+      {iconLeft && !disabled ? <View style={styles.iconLeft}>{iconLeft}</View> : null}
       <ThemedText variant="body" rounded color={fg} style={styles.label}>
         {label}
       </ThemedText>
-      {iconRight ? <View style={styles.iconRight}>{iconRight}</View> : null}
+      {iconRight && !disabled ? <View style={styles.iconRight}>{iconRight}</View> : null}
     </AnimatedPressable>
   );
 });
