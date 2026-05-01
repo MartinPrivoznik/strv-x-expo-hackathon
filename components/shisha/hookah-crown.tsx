@@ -13,6 +13,9 @@ type Props = {
   showHms?: boolean;
   /** 0..1 heat for the HMS coal glow */
   heat?: number;
+  /** "full" shows the cup + stem + base (default). "cup" zooms in on the cup,
+   *  hiding the stem and rope wrap — useful for the strength page. */
+  cropTo?: 'full' | 'cup';
 };
 
 // Profile-style shisha bowl — half-ellipse cup with a stem and a Japona-style
@@ -47,20 +50,27 @@ const LAYER_H = CAVITY_HEIGHT / 10; // 3.6 per 10% slot
 // Where the bowl opening sits vertically — exposed so build-step can aim
 // thrown particles at the right spot. Adjusted for the reserved HMS space
 // at the top of the component (see HMS_VISIBLE_ABOVE_BOWL below).
-const HMS_VISIBLE_ABOVE_BOWL_PX = 11; // visible HMS height above the cup rim, in px-per-scale-unit
+// Coals are half the HMS width = 88px at scale=1, with their top half (44px)
+// protruding above the dome. Plus 11px for the visible HMS portion above the
+// cup rim (HMS body 36 - cup overlap 25 = 11). Total ≈ 55.
+const HMS_VISIBLE_ABOVE_BOWL_PX = 55; // visible HMS height (incl. coals) above the cup rim, in px-per-scale-unit
 export const HOOKAH_CROWN_OPENING_RATIO = 28 / VBH;
 
 export const HookahCrown = forwardRef<View, Props>(function HookahCrown(
-  { ingredients, scale = 1, showHms, heat = 0 },
+  { ingredients, scale = 1, showHms, heat = 0, cropTo = 'full' },
   ref,
 ) {
   const isFull = ingredients.length >= 10;
   const renderHms = showHms ?? isFull;
+  const cupOnly = cropTo === 'cup';
 
   // Render dimensions chosen so the displayed width matches the prior bowl's
   // width at the same `scale` (220 units), so callers don't need to adjust.
+  // When cropTo='cup', the SVG viewBox shows the cup plus a stub of stem
+  // below — enough to look anchored without showing the full base.
   const renderWidth = 220 * scale;
-  const renderHeight = renderWidth * (VBH / VBW);
+  const visibleVBH = cupOnly ? 78 : VBH; // y=78 leaves cup + stem stub, no cord/stamp
+  const renderHeight = renderWidth * (visibleVBH / VBW);
   // Always reserve space for the HMS so the bowl's vertical position stays
   // constant whether or not the HMS is rendered — prevents layout shift
   // when the bowl fills up.
@@ -86,14 +96,18 @@ export const HookahCrown = forwardRef<View, Props>(function HookahCrown(
       )}
 
       <View style={{ width: renderWidth, height: renderHeight }}>
-        <Svg width={renderWidth} height={renderHeight} viewBox={`0 0 ${VBW} ${VBH}`}>
+        <Svg
+          width={renderWidth}
+          height={renderHeight}
+          viewBox={`0 0 ${VBW} ${visibleVBH}`}
+        >
           <Defs>
             <ClipPath id="cavity">
               <Path d={CAVITY_PATH} />
             </ClipPath>
           </Defs>
 
-          {/* Stem behind the cup */}
+          {/* Stem behind the cup — partially visible in cup-only crop. */}
           <Rect x={32} y={46} width={36} height={74} fill={CLAY} />
 
           {/* Cavity background — visible behind the layer stack */}
@@ -122,25 +136,29 @@ export const HookahCrown = forwardRef<View, Props>(function HookahCrown(
           {/* Cup body with the cavity cut out */}
           <Path d={BOWL_BODY} fill={CLAY} fillRule="evenodd" />
 
-          {/* Cord wrap */}
-          <Rect x={29} y={66} width={42} height={22} rx={1.5} fill={CORD} />
-          <G fill={CORD_DARK} opacity={0.55}>
-            <Rect x={29} y={69} width={42} height={0.8} />
-            <Rect x={29} y={73} width={42} height={0.8} />
-            <Rect x={29} y={77} width={42} height={0.8} />
-            <Rect x={29} y={81} width={42} height={0.8} />
-            <Rect x={29} y={85} width={42} height={0.8} />
-          </G>
-          <Path d="M 71 80 L 75 84 L 73 88 L 71 86 Z" fill={CORD} />
+          {cupOnly ? null : (
+            <>
+              {/* Cord wrap */}
+              <Rect x={29} y={66} width={42} height={22} rx={1.5} fill={CORD} />
+              <G fill={CORD_DARK} opacity={0.55}>
+                <Rect x={29} y={69} width={42} height={0.8} />
+                <Rect x={29} y={73} width={42} height={0.8} />
+                <Rect x={29} y={77} width={42} height={0.8} />
+                <Rect x={29} y={81} width={42} height={0.8} />
+                <Rect x={29} y={85} width={42} height={0.8} />
+              </G>
+              <Path d="M 71 80 L 75 84 L 73 88 L 71 86 Z" fill={CORD} />
 
-          {/* Hexagonal Japona stamp on the base */}
-          <Path
-            d="M 50 98 L 57 102 L 57 110 L 50 114 L 43 110 L 43 102 Z"
-            fill="none"
-            stroke={CLAY_DEEP}
-            strokeWidth={1.6}
-            strokeLinejoin="round"
-          />
+              {/* Hexagonal Japona stamp on the base */}
+              <Path
+                d="M 50 98 L 57 102 L 57 110 L 50 114 L 43 110 L 43 102 Z"
+                fill="none"
+                stroke={CLAY_DEEP}
+                strokeWidth={1.6}
+                strokeLinejoin="round"
+              />
+            </>
+          )}
         </Svg>
       </View>
     </View>

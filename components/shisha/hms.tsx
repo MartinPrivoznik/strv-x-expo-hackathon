@@ -1,5 +1,7 @@
-import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut } from 'react-native-reanimated';
+import { StyleSheet, View } from "react-native";
+import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
+
+import { Coal } from "@/components/shisha/coal";
 
 type Props = {
   scale?: number;
@@ -13,28 +15,62 @@ type Props = {
 // scale=1) so the HMS sits flush across the opening.
 const W = 176;
 const BAND_H = 24; // chrome cylinder side
-const DOME_H = 8;  // top edge ridge
-const BASE_H = 4;  // bottom flange that sits on crown
+const DOME_H = 8; // top edge ridge
+const BASE_H = 4; // bottom flange that sits on crown
 const VENT_DOTS = 9; // small vent holes on the top
 
-const SILVER = '#C9C4B8';
-const SILVER_DARK = '#928B7E';
-const SILVER_HIGHLIGHT = '#E2DDD0';
-const VENT_DARK = '#2A2825';
-const COAL_HOT = '#FF6A2A';
-const COAL_GLOW = '#FFD27A';
+const SILVER = "#C9C4B8";
+const SILVER_DARK = "#928B7E";
+const SILVER_HIGHLIGHT = "#E2DDD0";
+const VENT_DARK = "#2A2825";
+const COAL_HOT = "#FF6A2A";
+const COAL_GLOW = "#FFD27A";
 
 export function Hms({ scale = 1, heat = 0, animateIn = true }: Props) {
   const s = (n: number) => n * scale;
   const coalOpacity = Math.max(0.05, Math.min(1, heat));
+  const coalGap = s(8);
 
   const Container = animateIn ? Animated.View : View;
   const containerProps = animateIn
-    ? { entering: FadeIn.duration(420).easing(Easing.out(Easing.cubic)), exiting: FadeOut.duration(180) }
+    ? {
+        entering: FadeIn.duration(420).easing(Easing.out(Easing.cubic)),
+        exiting: FadeOut.duration(180),
+      }
     : {};
 
+  // Each coal is exactly half the HMS plate width, so two of them fill the
+  // plate edge-to-edge. The bottom half of the cube tucks behind the chrome
+  // dome (which paints over them since it's a later sibling); the top half
+  // sticks out above. `overflow: hidden` keeps the lowest sliver clipped
+  // when the cube extends past the HMS body.
+  const coalSize = ((s(W) - coalGap) / 2) * 0.75;
+
   return (
-    <Container {...containerProps} style={styles.wrap}>
+    <Container
+      {...containerProps}
+      style={[styles.wrap, { paddingTop: coalSize / 2, overflow: "hidden" }]}
+    >
+      {/* Coals — absolute positioned at top so the lower portion tucks
+          behind the dome that renders after them in the JSX tree. */}
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: coalSize,
+          flexDirection: "row",
+          justifyContent: "center",
+          alignItems: "flex-start",
+          gap: coalGap,
+        }}
+        pointerEvents="none"
+      >
+        <Coal size={coalSize} heat={heat} />
+        <Coal size={coalSize} heat={heat} />
+      </View>
+
       {/* Top flange / cap edge */}
       <View
         style={[
@@ -99,7 +135,7 @@ export function Hms({ scale = 1, heat = 0, animateIn = true }: Props) {
         {/* highlight strip near top */}
         <View
           style={{
-            position: 'absolute',
+            position: "absolute",
             top: s(2),
             left: s(6),
             right: s(6),
@@ -112,7 +148,7 @@ export function Hms({ scale = 1, heat = 0, animateIn = true }: Props) {
         {/* darker band lower */}
         <View
           style={{
-            position: 'absolute',
+            position: "absolute",
             top: s(BAND_H * 0.45),
             left: 0,
             right: 0,
@@ -123,7 +159,7 @@ export function Hms({ scale = 1, heat = 0, animateIn = true }: Props) {
         />
         <View
           style={{
-            position: 'absolute',
+            position: "absolute",
             top: s(BAND_H * 0.62),
             left: 0,
             right: 0,
@@ -135,7 +171,7 @@ export function Hms({ scale = 1, heat = 0, animateIn = true }: Props) {
         {/* shadow at bottom */}
         <View
           style={{
-            position: 'absolute',
+            position: "absolute",
             bottom: 0,
             left: 0,
             right: 0,
@@ -164,19 +200,19 @@ export function Hms({ scale = 1, heat = 0, animateIn = true }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center' },
+  wrap: { alignItems: "center" },
   dome: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   ventRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     zIndex: 2,
   },
   coalGlow: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
@@ -184,14 +220,14 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
   coalCore: {
-    position: 'absolute',
-    top: '40%',
+    position: "absolute",
+    top: "40%",
     borderRadius: 1.5,
     zIndex: 1,
   },
   body: {
-    position: 'relative',
-    overflow: 'hidden',
+    position: "relative",
+    overflow: "hidden",
   },
   base: {},
 });

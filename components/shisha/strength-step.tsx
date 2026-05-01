@@ -51,7 +51,13 @@ export function StrengthStep({ onContinue }: Props) {
           <Smoke intensity={shisha.strength} size={260} />
         </View>
         <View pointerEvents="none" style={styles.crownOnTop}>
-          <HookahCrown ingredients={shisha.ingredients} scale={0.95} showHms heat={heat} />
+          <HookahCrown
+            ingredients={shisha.ingredients}
+            scale={1.15}
+            showHms
+            heat={heat}
+            cropTo="cup"
+          />
         </View>
       </View>
 
@@ -110,7 +116,7 @@ const styles = StyleSheet.create({
   stage: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.lg,
   },

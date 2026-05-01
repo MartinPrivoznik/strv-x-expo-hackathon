@@ -284,7 +284,10 @@ export function BuildStep({ onContinue, isActive }: Props) {
             ))}
           </ScrollView>
         ) : (
-          <View style={styles.grid}>
+          <ScrollView
+            contentContainerStyle={styles.grid}
+            showsVerticalScrollIndicator={false}
+          >
             {rows.map((row, ri) => (
               <View key={ri} style={styles.gridRow}>
                 {row.map((ing) => (
@@ -301,7 +304,7 @@ export function BuildStep({ onContinue, isActive }: Props) {
                 ))}
               </View>
             ))}
-          </View>
+          </ScrollView>
         )}
       </View>
 
@@ -374,7 +377,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     gap: Spacing.md,
   },
-  grid: { flex: 1, gap: Spacing.sm },
+  grid: { gap: Spacing.sm, paddingBottom: Spacing.md },
   gridRow: { flexDirection: 'row', gap: Spacing.sm },
   gapCell: { flex: 1, aspectRatio: 1 },
   premixList: { gap: Spacing.sm, paddingBottom: Spacing.md },
