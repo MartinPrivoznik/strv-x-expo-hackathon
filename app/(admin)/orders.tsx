@@ -4,7 +4,9 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { getDocs } from 'firebase/firestore';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+
+import { Button } from '@/components/ui/button';
 
 import { FilterTabs } from '@/components/admin/filter-tabs';
 import { OrderRow } from '@/components/admin/order-row';
@@ -28,9 +30,21 @@ export default function AdminOrdersScreen() {
   const [filter, setFilter] = useState<OrdersFilter>('all');
   const [tableMap, setTableMap] = useState<Record<string, string>>({});
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [errorDismissed, setErrorDismissed] = useState(false);
 
   useAdminPushRegistration();
   const { orders, loading, error } = useOrders(filter);
+
+  // Reset dismissal when error message changes (or filter changes)
+  useEffect(() => {
+    setErrorDismissed(false);
+  }, [error, filter]);
+
+  const indexUrl = useMemo(() => {
+    if (!error) return null;
+    const m = error.match(/https:\/\/console\.firebase\.google\.com\/[^\s)]+/);
+    return m?.[0] ?? null;
+  }, [error]);
 
   // Hydrate table label cache once.
   useEffect(() => {
@@ -132,6 +146,44 @@ export default function AdminOrdersScreen() {
 
       <FilterTabs value={filter} onChange={setFilter} />
 
+      {error && !errorDismissed ? (
+        <View
+          style={[
+            styles.errorBanner,
+            { backgroundColor: palette.surface, borderColor: palette.danger },
+          ]}
+        >
+          <View style={styles.errorHeader}>
+            <Ionicons name="alert-circle" size={18} color={palette.danger} />
+            <ThemedText
+              variant="small"
+              rounded
+              color={palette.danger}
+              style={{ fontWeight: '700', flex: 1 }}
+            >
+              {indexUrl ? 'Firestore index needed' : 'Couldn’t load orders'}
+            </ThemedText>
+            <Pressable onPress={() => setErrorDismissed(true)} hitSlop={10}>
+              <Ionicons name="close" size={18} color={palette.textMuted} />
+            </Pressable>
+          </View>
+          <ThemedText variant="micro" muted style={{ marginTop: 4 }}>
+            {indexUrl
+              ? 'A composite index needs to be created. Tap the button below — Firebase Console will pre-fill it.'
+              : error}
+          </ThemedText>
+          {indexUrl ? (
+            <View style={{ marginTop: Spacing.sm }}>
+              <Button
+                label="Create index in Firebase"
+                variant="secondary"
+                onPress={() => Linking.openURL(indexUrl)}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       <View style={styles.listWrap}>
         {orders.length === 0 ? (
           <View style={{ paddingTop: Spacing.xl }}>{empty}</View>
@@ -152,13 +204,6 @@ export default function AdminOrdersScreen() {
         </View>
       ) : null}
 
-      <Toast
-        visible={!!error}
-        message={error ?? ''}
-        variant="error"
-        onDismiss={() => undefined}
-        durationMs={0}
-      />
       <Toast
         visible={!!logoutError}
         message={logoutError ?? ''}
@@ -204,6 +249,17 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 4,
     alignSelf: 'center',
+  },
+  errorBanner: {
+    marginTop: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  errorHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   liveIndicator: {
     position: 'absolute',

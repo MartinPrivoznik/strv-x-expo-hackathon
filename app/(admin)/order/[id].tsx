@@ -128,13 +128,17 @@ export default function OrderDetailScreen() {
 
   const isCancelled = order.status === 'cancelled';
   const tableLabel = table?.label ?? order.tableId;
+  const subtitle = order.shisha && order.tea
+    ? 'Shisha + Tea'
+    : order.shisha
+      ? 'Shisha'
+      : order.tea
+        ? 'Tea'
+        : 'Order';
 
   return (
     <Screen>
-      <Header
-        title={tableLabel}
-        subtitle={order.type === 'shisha' ? 'Shisha order' : 'Tea order'}
-      />
+      <Header title={tableLabel} subtitle={subtitle} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View
@@ -154,11 +158,10 @@ export default function OrderDetailScreen() {
           </ThemedText>
         </View>
 
-        {order.type === 'shisha' ? (
-          <ShishaSummary order={order} palette={palette} />
-        ) : (
-          <TeaSummary order={order} palette={palette} />
-        )}
+        {order.shisha ? (
+          <ShishaSummary shisha={order.shisha} palette={palette} />
+        ) : null}
+        {order.tea ? <TeaSummary tea={order.tea} palette={palette} /> : null}
 
         {!isCancelled ? (
           <View style={styles.actions}>
@@ -225,13 +228,13 @@ export default function OrderDetailScreen() {
 }
 
 function ShishaSummary({
-  order,
+  shisha,
   palette,
 }: {
-  order: Extract<Order, { type: 'shisha' }>;
+  shisha: NonNullable<Order['shisha']>;
   palette: typeof Colors.light;
 }) {
-  const entries = Object.entries(order.payload.ingredients) as [string, number][];
+  const entries = Object.entries(shisha.ingredients) as [string, number][];
   return (
     <View
       style={[
@@ -240,7 +243,7 @@ function ShishaSummary({
       ]}
     >
       <ThemedText variant="eyebrow" muted>
-        Bowl composition
+        Shisha · Bowl composition
       </ThemedText>
       <View style={{ gap: 6 }}>
         {entries.map(([id, percent]) => (
@@ -256,7 +259,7 @@ function ShishaSummary({
       <View style={styles.row}>
         <ThemedText variant="body">Strength</ThemedText>
         <ThemedText variant="body" rounded color={palette.accent} style={{ fontWeight: '600' }}>
-          {order.payload.strength} / 10
+          {shisha.strength} / 10
         </ThemedText>
       </View>
     </View>
@@ -264,13 +267,12 @@ function ShishaSummary({
 }
 
 function TeaSummary({
-  order,
+  tea,
   palette,
 }: {
-  order: Extract<Order, { type: 'tea' }>;
+  tea: NonNullable<Order['tea']>;
   palette: typeof Colors.light;
 }) {
-  const p = order.payload;
   return (
     <View
       style={[
@@ -279,14 +281,14 @@ function TeaSummary({
       ]}
     >
       <ThemedText variant="eyebrow" muted>
-        Tea details
+        Tea · Details
       </ThemedText>
       <View style={{ gap: 6 }}>
-        <Detail label="Preparation" value={p.prep === 'gongfu' ? 'Gong Fu' : 'Single Brew'} palette={palette} />
-        <Detail label="Tea" value={p.teaName} palette={palette} />
-        <Detail label="Family" value={TEA_GROUP_LABELS[p.teaGroup]} palette={palette} />
-        <Detail label="Teaware" value={TEAWARE_LABEL[p.teaware]} palette={palette} />
-        <Detail label="Temperature" value={`${p.temperatureC}°C`} palette={palette} />
+        <Detail label="Preparation" value={tea.prep === 'gongfu' ? 'Gong Fu' : 'Single Brew'} palette={palette} />
+        <Detail label="Tea" value={tea.teaName} palette={palette} />
+        <Detail label="Family" value={TEA_GROUP_LABELS[tea.teaGroup]} palette={palette} />
+        <Detail label="Teaware" value={TEAWARE_LABEL[tea.teaware]} palette={palette} />
+        <Detail label="Temperature" value={`${tea.temperatureC}°C`} palette={palette} />
       </View>
     </View>
   );

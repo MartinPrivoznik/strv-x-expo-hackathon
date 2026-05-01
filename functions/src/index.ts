@@ -6,18 +6,17 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 
 initializeApp();
 
-type OrderType = 'shisha' | 'tea';
-
 export const onNewOrder = onDocumentCreated('orders/{orderId}', async (event) => {
   const order = event.data?.data();
   if (!order) return;
 
   const orderId = event.params.orderId;
-  const type = order.type as OrderType | undefined;
   const tableId = order.tableId as string | undefined;
+  const hasShisha = !!order.shisha;
+  const hasTea = !!order.tea;
 
-  if (!type || !tableId) {
-    logger.warn('Order missing required fields', { orderId, type, tableId });
+  if (!tableId || (!hasShisha && !hasTea)) {
+    logger.warn('Order missing required fields', { orderId, tableId, hasShisha, hasTea });
     return;
   }
 
@@ -47,16 +46,15 @@ export const onNewOrder = onDocumentCreated('orders/{orderId}', async (event) =>
 
   const messaging = getMessaging();
   const title = 'New Order';
-  const body =
-    type === 'shisha'
-      ? `Shisha order from ${tableLabel}`
-      : `Tea order from ${tableLabel}`;
+  const what =
+    hasShisha && hasTea ? 'Shisha + Tea' : hasShisha ? 'Shisha' : 'Tea';
+  const body = `${what} order from ${tableLabel}`;
 
   try {
     const result = await messaging.sendEachForMulticast({
       tokens,
       notification: { title, body },
-      data: { orderId, type, tableId },
+      data: { orderId, tableId, hasShisha: String(hasShisha), hasTea: String(hasTea) },
       android: { priority: 'high', notification: { channelId: 'orders', sound: 'default' } },
       apns: { payload: { aps: { sound: 'default', badge: 1 } } },
     });

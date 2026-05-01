@@ -23,7 +23,8 @@ import { StepHeader } from '@/components/ui/step-header';
 import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
 import { Radius, Spacing } from '@/constants/theme';
-import { createOrder } from '@/lib/firestore';
+import { type CreateOrderInput, createOrder } from '@/lib/firestore';
+import { ingredientArrayToPercents } from '@/lib/shisha';
 import { useOrder } from '@/store/order-store';
 import { useTable } from '@/store/table-store';
 
@@ -31,23 +32,23 @@ export default function TeaConfirmScreen() {
   const palette = useThemePalette();
   const router = useRouter();
   const { table } = useTable();
-  const { tea, resetTea } = useOrder();
+  const { tea, shisha, resetTea, resetShisha } = useOrder();
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const selectedTea = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
   const selectedTeaware = TEAWARE.find((t) => t.id === tea.teaware);
   const method = tea.method ?? 'gongfu';
+  const shishaInOrder = shisha.ingredients.length > 0;
 
   const submit = useMutation({
     mutationFn: async () => {
       if (!table) throw new Error('No table assigned');
       if (!selectedTea) throw new Error('Pick a tea first');
       if (!tea.teaware) throw new Error('Pick teaware first');
-      return createOrder({
+      const input: CreateOrderInput = {
         tableId: table.id,
-        type: 'tea',
-        payload: {
+        tea: {
           prep: method,
           teaId: selectedTea.id,
           teaName: selectedTea.name,
@@ -55,7 +56,14 @@ export default function TeaConfirmScreen() {
           teaware: tea.teaware,
           temperatureC: tea.temperature,
         },
-      });
+      };
+      if (shishaInOrder) {
+        input.shisha = {
+          ingredients: ingredientArrayToPercents(shisha.ingredients),
+          strength: shisha.strength,
+        };
+      }
+      return createOrder(input);
     },
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -72,8 +80,21 @@ export default function TeaConfirmScreen() {
     submit.mutate();
   };
 
+  const handleAddShisha = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push('/(ordering)/shisha/build');
+  };
+
   if (submitted) {
-    return <TeaSuccessView onDone={() => { resetTea(); router.replace('/(access)/home'); }} />;
+    return (
+      <TeaSuccessView
+        onDone={() => {
+          resetTea();
+          resetShisha();
+          router.replace('/(access)/home');
+        }}
+      />
+    );
   }
 
   return (
@@ -138,14 +159,32 @@ export default function TeaConfirmScreen() {
           <Row label="Water" value={`${tea.temperature}°C`} />
           <Divider />
           <Row label="Table" value={table?.label ?? 'Table'} />
+          {shishaInOrder ? (
+            <>
+              <Divider />
+              <Row
+                label="Shisha"
+                value={`${shisha.ingredients.length * 10}% bowl · strength ${shisha.strength}`}
+              />
+            </>
+          ) : null}
         </View>
       </ScrollView>
 
       <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
+        {!shishaInOrder ? (
+          <Button
+            label="Add shisha to order"
+            variant="secondary"
+            onPress={handleAddShisha}
+            iconLeft={<Ionicons name="flame-outline" size={18} color={palette.text} />}
+          />
+        ) : null}
         <Button
-          label={submit.isPending ? 'Sending…' : 'Send to the bar'}
+          label={submit.isPending ? 'Sending…' : 'Send order'}
           onPress={handleConfirm}
           iconRight={<Ionicons name="checkmark" size={20} color={palette.background} />}
+          style={shishaInOrder ? undefined : { marginTop: Spacing.sm }}
         />
       </View>
 

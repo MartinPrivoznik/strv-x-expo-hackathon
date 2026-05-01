@@ -64,25 +64,22 @@ export type Table = {
   sessionActive: boolean;
 };
 
-export type ShishaOrder = {
+export type Order = {
   id: string;
   tableId: string;
-  type: 'shisha';
   status: OrderStatus;
   createdAt: Timestamp;
-  payload: ShishaPayload;
+  shisha?: ShishaPayload;
+  tea?: TeaPayload;
 };
 
-export type TeaOrder = {
-  id: string;
-  tableId: string;
-  type: 'tea';
-  status: OrderStatus;
-  createdAt: Timestamp;
-  payload: TeaPayload;
-};
+export function orderHasShisha(order: Order): order is Order & { shisha: ShishaPayload } {
+  return !!order.shisha;
+}
 
-export type Order = ShishaOrder | TeaOrder;
+export function orderHasTea(order: Order): order is Order & { tea: TeaPayload } {
+  return !!order.tea;
+}
 
 export type Admin = {
   uid: string;
@@ -108,16 +105,14 @@ const orderConverter: FirestoreDataConverter<Order> = {
   toFirestore: ({ id: _id, ...data }) => data as DocumentData,
   fromFirestore: (snap) => {
     const data = snap.data();
-    const base = {
+    return {
       id: snap.id,
       tableId: data.tableId as string,
       status: data.status as OrderStatus,
       createdAt: (data.createdAt as Timestamp) ?? Timestamp.now(),
+      shisha: data.shisha as ShishaPayload | undefined,
+      tea: data.tea as TeaPayload | undefined,
     };
-    if (data.type === 'shisha') {
-      return { ...base, type: 'shisha', payload: data.payload as ShishaPayload };
-    }
-    return { ...base, type: 'tea', payload: data.payload as TeaPayload };
   },
 };
 
@@ -159,16 +154,24 @@ export async function getTableById(tableId: string): Promise<Table | null> {
   return snap.exists() ? snap.data() : null;
 }
 
-export type CreateOrderInput =
-  | { tableId: string; type: 'shisha'; payload: ShishaPayload }
-  | { tableId: string; type: 'tea'; payload: TeaPayload };
+export type CreateOrderInput = {
+  tableId: string;
+  shisha?: ShishaPayload;
+  tea?: TeaPayload;
+};
 
 export async function createOrder(input: CreateOrderInput): Promise<string> {
-  const ref = await addDoc(collection(db, 'orders'), {
-    ...input,
+  if (!input.shisha && !input.tea) {
+    throw new Error('Order must include shisha, tea, or both.');
+  }
+  const doc: Record<string, unknown> = {
+    tableId: input.tableId,
     status: 'pending' satisfies OrderStatus,
     createdAt: serverTimestamp(),
-  });
+  };
+  if (input.shisha) doc.shisha = input.shisha;
+  if (input.tea) doc.tea = input.tea;
+  const ref = await addDoc(collection(db, 'orders'), doc);
   return ref.id;
 }
 
