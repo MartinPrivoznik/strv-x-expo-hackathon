@@ -1,8 +1,11 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TEAS } from '@/components/tea/teas';
+import { BlurModal } from '@/components/ui/blur-modal';
 import { Card } from '@/components/ui/card';
 import { Screen, useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
@@ -10,11 +13,24 @@ import { Radius, Spacing } from '@/constants/theme';
 import { SHISHA_PRICE_CZK, formatCzk } from '@/lib/pricing';
 import { useTable } from '@/store/table-store';
 
+const ABOUT_ACTIVITIES = [
+  { title: 'Tea', body: 'Dozens of varieties and a rich set of brewing tools.' },
+  { title: 'Shisha', body: 'An unmistakable character that defines the space.' },
+  { title: 'Workshops', body: 'Members lead courses on brewing tea and packing pipes.' },
+  { title: 'Tastings', body: 'Themed sessions on rare teas and tobaccos hard to find locally.' },
+  { title: 'Travel evenings', body: 'Guests share stories from journeys around the world.' },
+  { title: 'Dýmky na Kopci', body: 'Annual pipe meetup at Strahov dorms. Running since 2017.' },
+];
+
 export default function HomeScreen() {
   const palette = useThemePalette();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const aboutMaxHeight = windowHeight - insets.top - Spacing.md;
   const { table, clearTable } = useTable();
   const minTeaPrice = Math.min(...TEAS.map((t) => t.priceCzk));
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   const handleLeave = () => {
     clearTable();
@@ -29,19 +45,28 @@ export default function HomeScreen() {
       >
         <View style={styles.header}>
           <View style={styles.brandRow}>
-            <Image
-              source={require('@/assets/images/klubcajovna.png')}
-              style={[styles.logoMark, { tintColor: palette.accent }]}
-              resizeMode="contain"
-            />
-            <View style={{ flex: 1 }}>
-              <ThemedText variant="micro" muted style={styles.brandEyebrow}>
-                KLUB ČAJOVNA
-              </ThemedText>
-              <ThemedText variant="small" muted>
-                Čaj · Vodní dýmka
-              </ThemedText>
-            </View>
+            <Pressable
+              onPress={() => setAboutOpen(true)}
+              style={styles.brandPress}
+              hitSlop={4}
+            >
+              <Image
+                source={require('@/assets/images/klubcajovna.png')}
+                style={[styles.logoMark, { tintColor: palette.accent }]}
+                resizeMode="contain"
+              />
+              <View style={{ flex: 1 }}>
+                <View style={styles.brandTitleRow}>
+                  <ThemedText variant="micro" muted style={styles.brandEyebrow}>
+                    KLUB ČAJOVNA
+                  </ThemedText>
+                  <Ionicons name="information-circle-outline" size={20} color={palette.accent} />
+                </View>
+                <ThemedText variant="small" muted>
+                  Čaj · Vodní dýmka
+                </ThemedText>
+              </View>
+            </Pressable>
             <View style={[styles.tableTag, { backgroundColor: palette.surface, borderColor: palette.border }]}>
               <View style={[styles.dot, { backgroundColor: palette.accent }]} />
               <ThemedText variant="small" rounded>
@@ -53,15 +78,9 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View style={{ marginTop: Spacing.xl }}>
+          <View style={{ marginTop: Spacing.lg }}>
             <ThemedText variant="eyebrow" muted>
               Choose your ritual
-            </ThemedText>
-            <ThemedText variant="display" rounded style={{ marginTop: Spacing.xs }}>
-              What will it be{'\n'}today?
-            </ThemedText>
-            <ThemedText variant="body" muted style={{ marginTop: Spacing.md, lineHeight: 24 }}>
-              Build a custom shisha bowl or step into the slow art of brewing tea. Each is its own little game.
             </ThemedText>
           </View>
         </View>
@@ -106,7 +125,7 @@ export default function HomeScreen() {
             </View>
             <View style={styles.cardBody}>
               <ThemedText variant="eyebrow" muted numberOfLines={1}>
-                Brew with intention
+                Brew sensationally
               </ThemedText>
               <View style={styles.titleRow}>
                 <ThemedText variant="title" rounded numberOfLines={1} style={{ marginTop: 2, flexShrink: 1 }}>
@@ -135,17 +154,96 @@ export default function HomeScreen() {
           </ThemedText>
         </View>
       </ScrollView>
+
+      <BlurModal visible={aboutOpen} onClose={() => setAboutOpen(false)}>
+        <View style={{ maxHeight: aboutMaxHeight }}>
+          <View style={styles.sheetHeader}>
+            <View style={[styles.sheetHandle, { backgroundColor: palette.border }]} />
+            <Pressable
+              onPress={() => setAboutOpen(false)}
+              hitSlop={12}
+              style={[
+                styles.sheetClose,
+                { backgroundColor: palette.surfaceMuted, borderColor: palette.border },
+              ]}
+            >
+              <Ionicons name="chevron-back" size={18} color={palette.text} />
+            </Pressable>
+          </View>
+          <ScrollView
+            contentContainerStyle={[
+              styles.aboutContent,
+              { paddingBottom: insets.bottom + Spacing.xl },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+          <ThemedText variant="micro" muted style={styles.brandEyebrow}>
+            KLUB ČAJOVNA · SINCE 2004
+          </ThemedText>
+          <ThemedText
+            variant="title"
+            rounded
+            style={{ marginTop: Spacing.xs, fontWeight: '700' }}
+          >
+            A student club for tea and shisha culture
+          </ThemedText>
+
+          <ThemedText variant="body" style={styles.aboutPara}>
+            Klub Čajovna is an internal club of the ČVUT Student Union. We offer a quiet, clean space for tea, shisha, and shared experience — a place to find peace of mind alongside knowledge of tea and pipe culture.
+          </ThemedText>
+
+          <ThemedText variant="body" muted style={styles.aboutPara}>
+            The club was founded in 2004 by students who used to visit a nearby commercial tea house. When that place closed, they built this club to carry the tradition forward. Generations of members have since kept it alive and passed it on.
+          </ThemedText>
+
+          <ThemedText variant="eyebrow" muted style={styles.aboutSection}>
+            WHAT WE DO
+          </ThemedText>
+
+          <View style={styles.activities}>
+            {ABOUT_ACTIVITIES.map((act) => (
+              <View key={act.title} style={styles.activityRow}>
+                <View style={[styles.activityDot, { backgroundColor: palette.accent }]} />
+                <View style={{ flex: 1 }}>
+                  <ThemedText variant="body" rounded style={{ fontWeight: '600' }}>
+                    {act.title}
+                  </ThemedText>
+                  <ThemedText variant="small" muted style={styles.activityBody}>
+                    {act.body}
+                  </ThemedText>
+                </View>
+              </View>
+            ))}
+          </View>
+
+          <ThemedText variant="micro" muted style={styles.aboutFooter}>
+            klubcajovna.cz
+          </ThemedText>
+          </ScrollView>
+        </View>
+      </BlurModal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingTop: Spacing.lg, paddingBottom: Spacing.xxl, gap: Spacing.xxl },
+  scroll: { paddingTop: Spacing.sm, paddingBottom: Spacing.xxl, gap: Spacing.xl },
   header: {},
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
+  },
+  brandPress: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  brandTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   logoMark: {
     width: 40,
@@ -208,5 +306,63 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1,
     borderStyle: 'dashed',
+  },
+  sheetHeader: {
+    height: 36,
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+  },
+  sheetClose: {
+    position: 'absolute',
+    right: 0,
+    top: 2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aboutContent: {
+    paddingTop: 100,
+  },
+  aboutPara: {
+    marginTop: Spacing.md,
+    lineHeight: 22,
+  },
+  aboutSection: {
+    marginTop: Spacing.xl,
+    letterSpacing: 1.6,
+    fontWeight: '700',
+  },
+  activities: {
+    marginTop: Spacing.md,
+    gap: Spacing.md,
+  },
+  activityRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    alignItems: 'flex-start',
+  },
+  activityDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginTop: 8,
+  },
+  activityBody: {
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  aboutFooter: {
+    marginTop: Spacing.xl,
+    textAlign: 'center',
+    letterSpacing: 1,
   },
 });

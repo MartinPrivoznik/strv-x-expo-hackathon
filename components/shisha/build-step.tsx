@@ -307,7 +307,7 @@ export function BuildStep({ onContinue, isActive }: Props) {
 
       <View style={[styles.footer, { borderTopColor: palette.border }]}>
         <Button
-          label={isFull ? 'Set the heat' : `Continue · ${fillPercent}%`}
+          label={isFull ? 'Set the strength' : `Continue · ${fillPercent}%`}
           onPress={onContinue}
           disabled={!isFull}
           iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}

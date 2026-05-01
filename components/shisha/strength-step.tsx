@@ -39,10 +39,10 @@ export function StrengthStep({ onContinue }: Props) {
     <View style={styles.container}>
       <View style={styles.intro}>
         <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
-          Set the heat
+          Set the strength
         </ThemedText>
         <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
-          The HMS is on. Dial the coals from a whisper to an inferno.
+          The HMS is on. Dial the coals from a whisper to an inferno to decide the strength of your shisha.
         </ThemedText>
       </View>
 
