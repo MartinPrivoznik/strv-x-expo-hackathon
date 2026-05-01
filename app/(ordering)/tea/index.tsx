@@ -70,14 +70,13 @@ export default function TeaPager() {
   );
 
   const handleBack = useCallback(() => {
-    if (page > 0) {
-      goToPage(page - 1);
-    } else if (router.canGoBack()) {
+    // Always exits the wizard back to the shisha/tea selection screen.
+    if (router.canGoBack()) {
       router.back();
     } else {
       router.replace('/(access)/home');
     }
-  }, [goToPage, page, router]);
+  }, [router]);
 
   const handleSubmitted = useCallback(() => {
     setSubmitted(true);
