@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useMutation } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,7 +19,10 @@ import { Button } from '@/components/ui/button';
 import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
 import { ThemedText } from '@/components/ui/text';
+import { Toast } from '@/components/ui/toast';
 import { Radius, Spacing } from '@/constants/theme';
+import { createOrder } from '@/lib/firestore';
+import { ingredientArrayToPercents } from '@/lib/shisha';
 import { ingredientPercentages, useOrder } from '@/store/order-store';
 import { useTable } from '@/store/table-store';
 
@@ -30,6 +34,7 @@ export default function ShishaConfirmScreen() {
   const { table } = useTable();
   const { shisha, resetShisha } = useOrder();
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const breakdown = useMemo(() => {
     const pct = ingredientPercentages(shisha.ingredients);
@@ -39,9 +44,31 @@ export default function ShishaConfirmScreen() {
       .sort((a, b) => b.percent - a.percent);
   }, [shisha.ingredients]);
 
+  const submit = useMutation({
+    mutationFn: async () => {
+      if (!table) throw new Error('No table assigned');
+      return createOrder({
+        tableId: table.id,
+        type: 'shisha',
+        payload: {
+          ingredients: ingredientArrayToPercents(shisha.ingredients),
+          strength: shisha.strength,
+        },
+      });
+    },
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSubmitted(true);
+    },
+    onError: (err) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError(err instanceof Error ? err.message : 'Failed to send order');
+    },
+  });
+
   const handleConfirm = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setSubmitted(true);
+    setError(null);
+    submit.mutate();
   };
 
   if (submitted) {
@@ -110,11 +137,18 @@ export default function ShishaConfirmScreen() {
 
       <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
         <Button
-          label="Send to the bar"
+          label={submit.isPending ? 'Sending…' : 'Send to the bar'}
           onPress={handleConfirm}
           iconRight={<Ionicons name="checkmark" size={20} color={palette.background} />}
         />
       </View>
+
+      <Toast
+        visible={!!error}
+        message={error ?? ''}
+        variant="error"
+        onDismiss={() => setError(null)}
+      />
     </Screen>
   );
 }

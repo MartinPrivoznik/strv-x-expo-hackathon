@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -12,16 +12,22 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { AdminEntrySheet } from '@/components/access/admin-entry-sheet';
 import { Button } from '@/components/ui/button';
 import { Screen, useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
+import { Toast } from '@/components/ui/toast';
 import { Radius, Spacing } from '@/constants/theme';
+import { getTableById } from '@/lib/firestore';
 import { useTable } from '@/store/table-store';
 
 export default function AccessScreen() {
   const palette = useThemePalette();
   const router = useRouter();
   const { setTable } = useTable();
+  const [adminSheet, setAdminSheet] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const corner = useSharedValue(0);
   useEffect(() => {
@@ -40,14 +46,31 @@ export default function AccessScreen() {
     opacity: 0.3 + corner.value * 0.5,
   }));
 
-  const handleSimulateScan = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setTable('table-7', 'Table 7');
-    router.replace('/(access)/home');
+  const handleSimulateScan = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const table = await getTableById('table-7');
+      if (!table) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setError('Table not found in Firestore. Run the seed script.');
+        return;
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setTable(table.id, table.label);
+      router.replace('/(access)/home');
+    } catch (e) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError(e instanceof Error ? e.message : 'Failed to load table.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleAdmin = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setAdminSheet(true);
   };
 
   return (
@@ -90,7 +113,7 @@ export default function AccessScreen() {
 
       <View style={styles.actions}>
         <Button
-          label="I'm at a table"
+          label={busy ? 'Loading…' : "I'm at a table"}
           onPress={handleSimulateScan}
           iconLeft={<Ionicons name="scan" size={18} color={palette.background} />}
         />
@@ -101,6 +124,19 @@ export default function AccessScreen() {
           </ThemedText>
         </Pressable>
       </View>
+
+      <AdminEntrySheet
+        visible={adminSheet}
+        onClose={() => setAdminSheet(false)}
+        onAdminLogin={() => router.push('/(admin)/login' as never)}
+      />
+
+      <Toast
+        visible={!!error}
+        message={error ?? ''}
+        variant="error"
+        onDismiss={() => setError(null)}
+      />
     </Screen>
   );
 }

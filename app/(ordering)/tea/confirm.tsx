@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useMutation } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -12,15 +13,17 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { CATEGORY_COLORS, CATEGORY_LABELS, TEAWARE, TEA_BY_ID } from '@/components/tea/teas';
-import { TeaCup } from '@/components/tea/tea-cup';
+import { CATEGORY_LABELS, TEAWARE, TEA_BY_ID } from '@/components/tea/teas';
+import { TeaLeaves } from '@/components/tea/tea-leaves';
 import { TeaTray } from '@/components/tea/tea-tray';
 import { Teapot } from '@/components/tea/teapot';
 import { Button } from '@/components/ui/button';
 import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
 import { ThemedText } from '@/components/ui/text';
+import { Toast } from '@/components/ui/toast';
 import { Radius, Spacing } from '@/constants/theme';
+import { createOrder } from '@/lib/firestore';
 import { useOrder } from '@/store/order-store';
 import { useTable } from '@/store/table-store';
 
@@ -30,14 +33,43 @@ export default function TeaConfirmScreen() {
   const { table } = useTable();
   const { tea, resetTea } = useOrder();
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const selectedTea = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
   const selectedTeaware = TEAWARE.find((t) => t.id === tea.teaware);
   const method = tea.method ?? 'gongfu';
 
+  const submit = useMutation({
+    mutationFn: async () => {
+      if (!table) throw new Error('No table assigned');
+      if (!selectedTea) throw new Error('Pick a tea first');
+      if (!tea.teaware) throw new Error('Pick teaware first');
+      return createOrder({
+        tableId: table.id,
+        type: 'tea',
+        payload: {
+          prep: method,
+          teaId: selectedTea.id,
+          teaName: selectedTea.name,
+          teaGroup: selectedTea.category,
+          teaware: tea.teaware,
+          temperatureC: tea.temperature,
+        },
+      });
+    },
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setSubmitted(true);
+    },
+    onError: (err) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError(err instanceof Error ? err.message : 'Failed to send order');
+    },
+  });
+
   const handleConfirm = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setSubmitted(true);
+    setError(null);
+    submit.mutate();
   };
 
   if (submitted) {
@@ -52,7 +84,7 @@ export default function TeaConfirmScreen() {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.intro}>
-          <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
+          <ThemedText variant="title" serif>
             Your ritual
           </ThemedText>
           <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
@@ -60,31 +92,14 @@ export default function TeaConfirmScreen() {
           </ThemedText>
         </View>
 
-        <View style={styles.trayWrap}>
-          <TeaTray width={320} height={210}>
-            <View style={styles.teapotSlot}>
-              <Teapot
-                method={method}
-                vesselColor={selectedTea ? CATEGORY_COLORS[selectedTea.category] : undefined}
-                liquidColor={selectedTea?.leafColor}
-                size={108}
-              />
+        <TeaTray height={220}>
+          <View style={styles.trayContents}>
+            <View style={{ marginRight: Spacing.lg }}>
+              {selectedTea ? <TeaLeaves color={selectedTea.leafColor} size={90} /> : null}
             </View>
-            {tea.teaware ? (
-              <View style={styles.cupRow}>
-                {Array.from({ length: method === 'gongfu' ? 4 : 2 }).map((_, i) => (
-                  <TeaCup
-                    key={i}
-                    variant={tea.teaware!}
-                    teaColor={selectedTea?.leafColor}
-                    size={method === 'gongfu' ? 30 : 38}
-                    delay={i * 60}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </TeaTray>
-        </View>
+            <Teapot method={method} size={120} />
+          </View>
+        </TeaTray>
 
         <View style={[styles.summary, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Row label="Method" value={method === 'gongfu' ? 'Gong Fu' : 'Single Brew'} />
@@ -111,11 +126,18 @@ export default function TeaConfirmScreen() {
 
       <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
         <Button
-          label="Send to the bar"
+          label={submit.isPending ? 'Sending…' : 'Send to the bar'}
           onPress={handleConfirm}
           iconRight={<Ionicons name="checkmark" size={20} color={palette.background} />}
         />
       </View>
+
+      <Toast
+        visible={!!error}
+        message={error ?? ''}
+        variant="error"
+        onDismiss={() => setError(null)}
+      />
     </Screen>
   );
 }
@@ -162,7 +184,7 @@ function TeaSuccessView({ onDone }: { onDone: () => void }) {
           </Animated.View>
         </View>
 
-        <ThemedText variant="display" rounded align="center" style={{ marginTop: Spacing.xl, fontWeight: '700' }}>
+        <ThemedText variant="display" serif align="center" style={{ marginTop: Spacing.xl }}>
           Brewing now
         </ThemedText>
         <ThemedText variant="body" muted align="center" style={{ marginTop: Spacing.sm, maxWidth: 320 }}>
@@ -181,22 +203,10 @@ const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: Spacing.xl },
   scroll: { paddingBottom: Spacing.xxxl, gap: Spacing.xl },
   intro: { paddingHorizontal: Spacing.xl },
-  trayWrap: {
-    alignItems: 'center',
-  },
-  teapotSlot: {
-    position: 'absolute',
-    top: 14,
-    alignSelf: 'center',
-  },
-  cupRow: {
-    position: 'absolute',
-    bottom: 6,
-    left: 0,
-    right: 0,
+  trayContents: {
     flexDirection: 'row',
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: 10,
   },
   summary: {
     marginHorizontal: Spacing.xl,
