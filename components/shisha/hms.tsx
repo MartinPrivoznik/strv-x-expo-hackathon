@@ -9,12 +9,13 @@ type Props = {
 };
 
 // Real-world reference: HMS Kaloud Lotus / Provost — chrome cylinder with vented dome.
-// Dimensions are scaled to fit on top of the crown's rim.
-const W = 138;
+// Width matches the bowl cup's rim (80 viewBox units × 2.2 px/unit = 176 px at
+// scale=1) so the HMS sits flush across the opening.
+const W = 176;
 const BAND_H = 24; // chrome cylinder side
 const DOME_H = 8;  // top edge ridge
 const BASE_H = 4;  // bottom flange that sits on crown
-const VENT_DOTS = 7; // small vent holes on the top
+const VENT_DOTS = 9; // small vent holes on the top
 
 const SILVER = '#C9C4B8';
 const SILVER_DARK = '#928B7E';

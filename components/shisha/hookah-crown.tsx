@@ -1,10 +1,9 @@
-import { forwardRef, Fragment } from 'react';
+import { forwardRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import Svg, { Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
 import { Hms } from '@/components/shisha/hms';
-import { IngredientShape } from '@/components/shisha/ingredient-shape';
+import { INGREDIENT_BY_ID } from '@/components/shisha/ingredients';
 import type { IngredientId } from '@/store/order-store';
 
 type Props = {
@@ -16,83 +15,40 @@ type Props = {
   heat?: number;
 };
 
-// Reference: warm terracotta clay phunnel — chunky lipped cup, ridged stem, flared base.
-// Drawn entirely with SVG paths so the silhouette can have organic curves rather than
-// a pixel-stair look. Cavity uses a separate dark ellipse layered over the clay body
-// so the fruit pile reads as "inside the bowl" without needing perspective tricks.
-const VBW = 220;
-const VBH = 218;
+// Profile-style shisha bowl — half-ellipse cup with a stem and a Japona-style
+// rope wrap. Adapted from the shared SVG fragment.
+const VBW = 100;
+const VBH = 140;
 
-const CLAY_FACE = '#9D6649';
-const CLAY_LIGHT = '#BD8B65';
-const CLAY_DARK = '#6F4530';
-const CLAY_DEEP = '#4A2C1C';
-const CLAY_RIM = '#A86C4A';
-const CAVITY_DARK = '#1F1611';
+// Colors
+const CLAY = '#A85A2A';
+const CLAY_DEEP = '#6B3410';
+// Cavity interior: a lighter shade of the body so the cup reads as terracotta
+// throughout, with the inside slightly catching more light.
+const INTERIOR = '#C0764A';
+const CORD = '#1E5FB8';
+const CORD_DARK = '#113465';
 
-// Single continuous silhouette path — cup → shoulder → stem (with bulge) → base flare.
-const BOWL_SILHOUETTE = [
-  'M 28 18',
-  'H 192',
-  'Q 200 18, 200 30',
-  'C 200 60, 195 100, 155 110',
-  'Q 155 118, 140 118',
-  'Q 152 140, 152 160',
-  'Q 152 188, 140 198',
-  'L 188 218',
-  'H 32',
-  'L 80 198',
-  'Q 68 188, 68 160',
-  'Q 68 140, 80 118',
-  'Q 65 118, 65 110',
-  'C 25 100, 20 60, 20 30',
-  'Q 20 18, 28 18',
-  'Z',
-].join(' ');
+// Cavity (the inside of the cup) — a flattened half-ellipse from the rim
+// down. Used as a clip path for the ingredient layers.
+const CAVITY_PATH = 'M 18 10 L 82 10 C 82 28 68 46 50 46 C 32 46 18 28 18 10 Z';
 
-// Right half of silhouette — overlaid darker for the low-poly shadow side
-const SHADOW_HALF = [
-  'M 110 18',
-  'H 192',
-  'Q 200 18, 200 30',
-  'C 200 60, 195 100, 155 110',
-  'Q 155 118, 140 118',
-  'Q 152 140, 152 160',
-  'Q 152 188, 140 198',
-  'L 188 218',
-  'H 110',
-  'Z',
-].join(' ');
+// Outer cup silhouette with the cavity cut out (even-odd fill rule).
+const BOWL_BODY =
+  'M 10 10 L 90 10 C 90 32 72 52 50 52 C 28 52 10 32 10 10 Z ' +
+  'M 18 10 L 82 10 C 82 28 68 46 50 46 C 32 46 18 28 18 10 Z';
 
-// Stem ridge Y positions — drawn as horizontal arcs to suggest pottery turning marks.
-const RIDGE_Y = [124, 138, 152, 166, 180, 194];
+// Cavity vertical bounds — used to position ingredient layers.
+const CAVITY_TOP = 10;
+const CAVITY_BOTTOM = 46;
+const CAVITY_HEIGHT = CAVITY_BOTTOM - CAVITY_TOP; // 36
+const LAYER_H = CAVITY_HEIGHT / 10; // 3.6 per 10% slot
 
-// Cavity (dark interior) where the fruit pile lives. ry bumped from 20 → 23 so
-// the bigger fruit chunks fit comfortably without overflowing the rim.
-const CAVITY = { cx: 110, cy: 42, rx: 86, ry: 23 };
-
-// Fruit chunk positions in viewBox space, ordered bottom-up. Sizes bumped ~25%
-// so each fruit's silhouette is actually readable as fruit. Rotation kept tight
-// (±4°) so leaves/stems stay roughly upright.
-type Pebble = { x: number; y: number; size: number; rot: number };
-const PEBBLES: Pebble[] = [
-  // back row — drawn first, hides behind the pile
-  { x: 50,  y: 52, size: 25, rot: -3 },
-  { x: 80,  y: 51, size: 27, rot: 2 },
-  { x: 110, y: 52, size: 26, rot: -1 },
-  { x: 140, y: 51, size: 24, rot: 4 },
-  // middle row — biggest, staggered between back columns
-  { x: 64,  y: 42, size: 26, rot: -2 },
-  { x: 96,  y: 41, size: 28, rot: 3 },
-  { x: 126, y: 42, size: 25, rot: -3 },
-  // front row — slightly smaller, sits on top of the pile
-  { x: 80,  y: 32, size: 23, rot: 2 },
-  { x: 110, y: 31, size: 24, rot: -2 },
-  { x: 138, y: 32, size: 22, rot: 3 },
-];
-
-// Where the bowl opening sits vertically — exposed so build-step can aim particles.
-export const HOOKAH_CROWN_OPENING_RATIO = CAVITY.cy / VBH;
+// Where the bowl opening sits vertically — exposed so build-step can aim
+// thrown particles at the right spot. Adjusted for the reserved HMS space
+// at the top of the component (see HMS_VISIBLE_ABOVE_BOWL below).
+const HMS_VISIBLE_ABOVE_BOWL_PX = 11; // visible HMS height above the cup rim, in px-per-scale-unit
+export const HOOKAH_CROWN_OPENING_RATIO = 28 / VBH;
 
 export const HookahCrown = forwardRef<View, Props>(function HookahCrown(
   { ingredients, scale = 1, showHms, heat = 0 },
@@ -101,98 +57,91 @@ export const HookahCrown = forwardRef<View, Props>(function HookahCrown(
   const isFull = ingredients.length >= 10;
   const renderHms = showHms ?? isFull;
 
-  const w = VBW * scale;
-  const h = VBH * scale;
+  // Render dimensions chosen so the displayed width matches the prior bowl's
+  // width at the same `scale` (220 units), so callers don't need to adjust.
+  const renderWidth = 220 * scale;
+  const renderHeight = renderWidth * (VBH / VBW);
+  // Always reserve space for the HMS so the bowl's vertical position stays
+  // constant whether or not the HMS is rendered — prevents layout shift
+  // when the bowl fills up.
+  const reservedHmsSpace = HMS_VISIBLE_ABOVE_BOWL_PX * scale;
 
   return (
-    <View ref={ref} style={[styles.root, { width: w, minHeight: h }]}>
+    <View
+      ref={ref}
+      style={[
+        styles.root,
+        { width: renderWidth, height: renderHeight + reservedHmsSpace },
+      ]}
+    >
       {renderHms ? (
-        <View style={[styles.hmsWrap, { marginBottom: -10 * scale }]}>
+        // HMS sits on the cup rim — its margin pulls the SVG up so the HMS
+        // base overlaps the rim. The reserved space above means the bowl
+        // never moves regardless of HMS visibility.
+        <View style={[styles.hmsWrap, { marginBottom: -25 * scale }]}>
           <Hms scale={scale} heat={heat} />
         </View>
-      ) : null}
+      ) : (
+        <View style={{ height: reservedHmsSpace }} />
+      )}
 
-      <View style={{ width: w, height: h }}>
-        <Svg width={w} height={h} viewBox={`0 0 ${VBW} ${VBH}`}>
+      <View style={{ width: renderWidth, height: renderHeight }}>
+        <Svg width={renderWidth} height={renderHeight} viewBox={`0 0 ${VBW} ${VBH}`}>
           <Defs>
-            <LinearGradient id="cupGrad" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={CLAY_RIM} />
-              <Stop offset="0.4" stopColor={CLAY_FACE} />
-              <Stop offset="1" stopColor={CLAY_DARK} />
-            </LinearGradient>
-            <LinearGradient id="stemGrad" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={CLAY_LIGHT} />
-              <Stop offset="0.5" stopColor={CLAY_FACE} />
-              <Stop offset="1" stopColor={CLAY_DARK} />
-            </LinearGradient>
+            <ClipPath id="cavity">
+              <Path d={CAVITY_PATH} />
+            </ClipPath>
           </Defs>
 
-          {/* Main clay silhouette — gradient fill gives a vertical sense of light fall-off */}
-          <Path d={BOWL_SILHOUETTE} fill="url(#cupGrad)" />
-          {/* Right-side shadow facet — adds depth on the unlit side */}
-          <Path d={SHADOW_HALF} fill={CLAY_DARK} opacity={0.32} />
+          {/* Stem behind the cup */}
+          <Rect x={32} y={46} width={36} height={74} fill={CLAY} />
 
-          {/* Stem ridges — paired shadow + highlight curves to fake turned-pottery marks */}
-          {RIDGE_Y.map((y) => (
-            <Fragment key={`ridge-${y}`}>
-              <Path
-                d={`M 75 ${y} Q 110 ${y + 1.5}, 145 ${y}`}
-                stroke={CLAY_DEEP}
-                strokeWidth={1.5}
-                fill="none"
-                opacity={0.55}
-              />
-              <Path
-                d={`M 75 ${y - 2} Q 110 ${y - 0.5}, 145 ${y - 2}`}
-                stroke={CLAY_LIGHT}
-                strokeWidth={0.8}
-                fill="none"
-                opacity={0.5}
-              />
-            </Fragment>
-          ))}
+          {/* Cavity background — visible behind the layer stack */}
+          <G clipPath="url(#cavity)">
+            <Rect x={0} y={0} width={VBW} height={VBH} fill={INTERIOR} />
 
-          {/* Base highlight — thin lit edge along the foot */}
+            {/* Ingredient layers — each 10% slot stacks from the bottom up.
+                One small overlap (LAYER_H + 0.4) per stripe avoids hairline
+                gaps where adjacent rects meet at sub-pixel boundaries. */}
+            {ingredients.map((id, i) => {
+              const ing = INGREDIENT_BY_ID[id];
+              if (!ing) return null;
+              return (
+                <Rect
+                  key={`${i}-${id}`}
+                  x={0}
+                  y={CAVITY_BOTTOM - (i + 1) * LAYER_H}
+                  width={VBW}
+                  height={LAYER_H + 0.4}
+                  fill={ing.color}
+                />
+              );
+            })}
+          </G>
+
+          {/* Cup body with the cavity cut out */}
+          <Path d={BOWL_BODY} fill={CLAY} fillRule="evenodd" />
+
+          {/* Cord wrap */}
+          <Rect x={29} y={66} width={42} height={22} rx={1.5} fill={CORD} />
+          <G fill={CORD_DARK} opacity={0.55}>
+            <Rect x={29} y={69} width={42} height={0.8} />
+            <Rect x={29} y={73} width={42} height={0.8} />
+            <Rect x={29} y={77} width={42} height={0.8} />
+            <Rect x={29} y={81} width={42} height={0.8} />
+            <Rect x={29} y={85} width={42} height={0.8} />
+          </G>
+          <Path d="M 71 80 L 75 84 L 73 88 L 71 86 Z" fill={CORD} />
+
+          {/* Hexagonal Japona stamp on the base */}
           <Path
-            d="M 38 215 Q 110 209, 182 215"
-            stroke={CLAY_LIGHT}
-            strokeWidth={1.2}
+            d="M 50 98 L 57 102 L 57 110 L 50 114 L 43 110 L 43 102 Z"
             fill="none"
-            opacity={0.5}
+            stroke={CLAY_DEEP}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
           />
-
-          {/* Cavity (the dark interior) */}
-          <Ellipse cx={CAVITY.cx} cy={CAVITY.cy} rx={CAVITY.rx} ry={CAVITY.ry} fill={CAVITY_DARK} />
-          {/* Lit far rim of the cavity */}
-          <Ellipse cx={CAVITY.cx} cy={CAVITY.cy - CAVITY.ry + 2} rx={CAVITY.rx - 4} ry={2} fill="rgba(255,255,255,0.10)" />
-          {/* Front rim shadow — sells the chunky lip depth */}
-          <Ellipse cx={CAVITY.cx} cy={CAVITY.cy + CAVITY.ry - 2} rx={CAVITY.rx - 4} ry={2} fill="rgba(0,0,0,0.55)" />
         </Svg>
-
-        {/* Fruit chunks sit on top of the SVG so each can animate in independently */}
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          {ingredients.map((id, idx) => {
-            const p = PEBBLES[idx];
-            if (!p) return null;
-            const size = p.size * scale;
-            return (
-              <Animated.View
-                key={`${idx}-${id}`}
-                entering={FadeInDown.springify().damping(13).stiffness(220).duration(280)}
-                style={{
-                  position: 'absolute',
-                  left: (p.x - p.size / 2) * scale,
-                  top: (p.y - p.size / 2) * scale,
-                  width: size,
-                  height: size,
-                  transform: [{ rotate: `${p.rot}deg` }],
-                }}
-              >
-                <IngredientShape id={id} size={size} />
-              </Animated.View>
-            );
-          })}
-        </View>
       </View>
     </View>
   );
