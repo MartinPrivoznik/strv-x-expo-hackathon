@@ -34,29 +34,30 @@ export const OrderRow = memo(function OrderRow({
   const palette = useThemePalette();
 
   const summary = useMemo(() => {
-    if (order.type === 'shisha') {
-      const raw = order.payload.ingredients as unknown;
-      let pairs: [string, number][] = [];
-      if (Array.isArray(raw)) {
-        const counts: Record<string, number> = {};
-        for (const item of raw) {
-          if (typeof item === 'string') counts[item] = (counts[item] ?? 0) + 10;
-          else if (item && typeof item === 'object') {
-            const obj = item as { id?: string; percent?: number };
-            if (obj.id) counts[obj.id] = (counts[obj.id] ?? 0) + (obj.percent ?? 0);
-          }
-        }
-        pairs = Object.entries(counts);
-      } else if (raw && typeof raw === 'object') {
-        pairs = Object.entries(raw as Record<string, number>);
-      }
-      const ingredients = pairs.map(([k, v]) => `${k} ${v}%`).join(' · ');
-      return `${ingredients} · strength ${order.payload.strength}`;
+    const parts: string[] = [];
+    if (order.shisha) {
+      const ingredients = Object.entries(order.shisha.ingredients)
+        .map(([k, v]) => `${k} ${v}%`)
+        .join(' · ');
+      parts.push(`Shisha: ${ingredients} · strength ${order.shisha.strength}`);
     }
-    return `${order.payload.teaName} · ${order.payload.teaware} · ${order.payload.temperatureC}°C`;
+    if (order.tea) {
+      parts.push(
+        `Tea: ${order.tea.teaName} · ${order.tea.teaware} · ${order.tea.temperatureC}°C`,
+      );
+    }
+    return parts.join('  /  ');
   }, [order]);
 
   const ms = order.createdAt.toMillis ? order.createdAt.toMillis() : Date.now();
+
+  const typeLabel = order.shisha && order.tea ? 'Shisha + Tea' : order.shisha ? 'Shisha' : order.tea ? 'Tea' : 'Order';
+  const iconName: 'flame-outline' | 'leaf-outline' | 'sparkles-outline' =
+    order.shisha && order.tea
+      ? 'sparkles-outline'
+      : order.shisha
+        ? 'flame-outline'
+        : 'leaf-outline';
 
   return (
     <Pressable
@@ -77,13 +78,9 @@ export const OrderRow = memo(function OrderRow({
             {tableLabel ?? order.tableId}
           </ThemedText>
           <View style={styles.metaRow}>
-            <Ionicons
-              name={order.type === 'shisha' ? 'flame-outline' : 'leaf-outline'}
-              size={14}
-              color={palette.textMuted}
-            />
+            <Ionicons name={iconName} size={14} color={palette.textMuted} />
             <ThemedText variant="micro" muted>
-              {order.type === 'shisha' ? 'Shisha' : 'Tea'} · {formatRelative(ms)}
+              {typeLabel} · {formatRelative(ms)}
             </ThemedText>
           </View>
         </View>

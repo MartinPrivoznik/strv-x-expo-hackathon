@@ -15,13 +15,14 @@ import Animated, {
 
 import { HookahCrown } from '@/components/shisha/hookah-crown';
 import { INGREDIENT_BY_ID } from '@/components/shisha/ingredients';
+import { TEA_BY_ID } from '@/components/tea/teas';
 import { Button } from '@/components/ui/button';
 import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
 import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
 import { Radius, Spacing } from '@/constants/theme';
-import { createOrder } from '@/lib/firestore';
+import { type CreateOrderInput, createOrder } from '@/lib/firestore';
 import { ingredientArrayToPercents } from '@/lib/shisha';
 import { ingredientPercentages, useOrder } from '@/store/order-store';
 import { useTable } from '@/store/table-store';
@@ -32,9 +33,12 @@ export default function ShishaConfirmScreen() {
   const palette = useThemePalette();
   const router = useRouter();
   const { table } = useTable();
-  const { shisha, resetShisha } = useOrder();
+  const { shisha, tea, resetShisha, resetTea } = useOrder();
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const teaInOrder =
+    !!(tea.method && tea.teaId && tea.category && tea.teaware);
 
   const breakdown = useMemo(() => {
     const pct = ingredientPercentages(shisha.ingredients);
@@ -47,14 +51,25 @@ export default function ShishaConfirmScreen() {
   const submit = useMutation({
     mutationFn: async () => {
       if (!table) throw new Error('No table assigned');
-      return createOrder({
-        tableId: table.id,
-        type: 'shisha',
-        payload: {
+      const input: CreateOrderInput = { tableId: table.id };
+      if (shisha.ingredients.length > 0) {
+        input.shisha = {
           ingredients: ingredientArrayToPercents(shisha.ingredients),
           strength: shisha.strength,
-        },
-      });
+        };
+      }
+      if (teaInOrder) {
+        const selected = TEA_BY_ID[tea.teaId!];
+        input.tea = {
+          prep: tea.method!,
+          teaId: tea.teaId!,
+          teaName: selected?.name ?? tea.teaId!,
+          teaGroup: tea.category!,
+          teaware: tea.teaware!,
+          temperatureC: tea.temperature,
+        };
+      }
+      return createOrder(input);
     },
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -71,8 +86,21 @@ export default function ShishaConfirmScreen() {
     submit.mutate();
   };
 
+  const handleAddTea = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push('/(ordering)/tea/method');
+  };
+
   if (submitted) {
-    return <SuccessView onDone={() => { resetShisha(); router.replace('/(access)/home'); }} />;
+    return (
+      <SuccessView
+        onDone={() => {
+          resetShisha();
+          resetTea();
+          router.replace('/(access)/home');
+        }}
+      />
+    );
   }
 
   return (
@@ -132,14 +160,35 @@ export default function ShishaConfirmScreen() {
               {table?.label ?? 'Table'}
             </ThemedText>
           </View>
+
+          {teaInOrder ? (
+            <>
+              <View style={[styles.divider, { backgroundColor: palette.border }]} />
+              <View style={styles.row}>
+                <ThemedText variant="eyebrow" muted>Tea</ThemedText>
+                <ThemedText variant="body" rounded style={{ fontWeight: '600' }}>
+                  {TEA_BY_ID[tea.teaId!]?.name ?? tea.teaId} · {tea.temperature}°C
+                </ThemedText>
+              </View>
+            </>
+          ) : null}
         </View>
       </ScrollView>
 
       <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
+        {!teaInOrder ? (
+          <Button
+            label="Add tea to order"
+            variant="secondary"
+            onPress={handleAddTea}
+            iconLeft={<Ionicons name="leaf-outline" size={18} color={palette.text} />}
+          />
+        ) : null}
         <Button
-          label={submit.isPending ? 'Sending…' : 'Send to the bar'}
+          label={submit.isPending ? 'Sending…' : 'Send order'}
           onPress={handleConfirm}
           iconRight={<Ionicons name="checkmark" size={20} color={palette.background} />}
+          style={teaInOrder ? undefined : { marginTop: Spacing.sm }}
         />
       </View>
 
