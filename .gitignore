@@ -45,5 +45,4 @@ app-example
 # Firebase
 service-account.json
 google-services.json
-GoogleService-Info.plist
 functions/lib/
