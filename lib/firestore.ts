@@ -23,7 +23,7 @@ import { db } from './firebase';
 
 // ---------- Types ----------
 
-export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'cancelled';
+export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled';
 export type OrderType = 'shisha' | 'tea';
 
 export type ShishaIngredient =

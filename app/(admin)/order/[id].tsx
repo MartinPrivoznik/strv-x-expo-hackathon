@@ -127,6 +127,8 @@ export default function OrderDetailScreen() {
   }
 
   const isCancelled = order.status === 'cancelled';
+  const isCompleted = order.status === 'completed';
+  const isFinal = isCancelled || isCompleted;
   const tableLabel = table?.label ?? order.tableId;
   const subtitle = order.shisha && order.tea
     ? 'Shisha + Tea'
@@ -163,9 +165,9 @@ export default function OrderDetailScreen() {
         ) : null}
         {order.tea ? <TeaSummary tea={order.tea} palette={palette} /> : null}
 
-        {!isCancelled ? (
+        {!isFinal ? (
           <View style={styles.actions}>
-            {order.status !== 'preparing' && order.status !== 'ready' ? (
+            {order.status === 'pending' ? (
               <Button
                 label={
                   mutate.isPending && mutate.variables === 'preparing'
@@ -177,17 +179,28 @@ export default function OrderDetailScreen() {
                 onPress={() => mutate.mutate('preparing')}
               />
             ) : null}
-            {order.status !== 'ready' ? (
+            {order.status === 'preparing' ? (
               <Button
                 label={
                   mutate.isPending && mutate.variables === 'ready'
                     ? 'Updating…'
                     : 'Mark as ready'
                 }
-                variant="secondary"
                 disabled={mutate.isPending}
                 haptic={false}
                 onPress={() => mutate.mutate('ready')}
+              />
+            ) : null}
+            {order.status === 'ready' ? (
+              <Button
+                label={
+                  mutate.isPending && mutate.variables === 'completed'
+                    ? 'Updating…'
+                    : 'Mark as completed'
+                }
+                disabled={mutate.isPending}
+                haptic={false}
+                onPress={() => mutate.mutate('completed')}
               />
             ) : null}
             <Button
@@ -211,7 +224,9 @@ export default function OrderDetailScreen() {
             ]}
           >
             <ThemedText variant="small" muted>
-              This order has been cancelled.
+              {isCompleted
+                ? 'This order has been completed.'
+                : 'This order has been cancelled.'}
             </ThemedText>
           </View>
         )}

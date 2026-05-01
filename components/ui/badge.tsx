@@ -12,6 +12,7 @@ const COPY: Record<OrderStatus, string> = {
   pending: 'Pending',
   preparing: 'Preparing',
   ready: 'Ready',
+  completed: 'Completed',
   cancelled: 'Cancelled',
 };
 
@@ -23,6 +24,7 @@ export function StatusBadge({ status }: BadgeProps) {
     pending: { bg: palette.gold + '22', fg: palette.gold },
     preparing: { bg: palette.accent + '22', fg: palette.accent },
     ready: { bg: palette.accentSoft + '22', fg: palette.accent },
+    completed: { bg: palette.surfaceMuted, fg: palette.textMuted },
     cancelled: { bg: palette.danger + '22', fg: palette.danger },
   };
   const tone = tones[status];

@@ -11,6 +11,7 @@ const FILTERS: { key: OrdersFilter; label: string }[] = [
   { key: 'pending', label: 'Pending' },
   { key: 'preparing', label: 'Preparing' },
   { key: 'ready', label: 'Ready' },
+  { key: 'completed', label: 'Done' },
 ];
 
 type FilterTabsProps = {
