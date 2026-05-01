@@ -10,6 +10,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -17,13 +18,17 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 
 import { db } from './firebase';
 
 // ---------- Types ----------
 
-export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled';
+export type OrderStatus = 'pending' | 'preparing' | 'done' | 'paid' | 'cancelled';
+
+/** Statuses that count as "open" — i.e. still owed by the table. */
+export const ACTIVE_STATUSES: OrderStatus[] = ['pending', 'preparing', 'done'];
 export type OrderType = 'shisha' | 'tea';
 
 export type ShishaIngredient =
@@ -73,6 +78,7 @@ export type Order = {
   tableId: string;
   status: OrderStatus;
   createdAt: Timestamp;
+  paidAt?: Timestamp;
   shisha?: ShishaPayload;
   tea?: TeaPayload;
 };
@@ -118,6 +124,7 @@ const orderConverter: FirestoreDataConverter<Order> = {
       tableId: data.tableId as string,
       status: data.status as OrderStatus,
       createdAt: (data.createdAt as Timestamp) ?? Timestamp.now(),
+      paidAt: data.paidAt as Timestamp | undefined,
       shisha: data.shisha as ShishaPayload | undefined,
       tea: data.tea as TeaPayload | undefined,
     };
@@ -187,7 +194,7 @@ export async function updateOrderStatus(id: string, status: OrderStatus): Promis
   await updateDoc(doc(db, 'orders', id), { status });
 }
 
-export type OrdersFilter = OrderStatus | 'all';
+export type OrdersFilter = OrderStatus | 'all' | 'active';
 
 export function subscribeOrders(
   filter: OrdersFilter,
@@ -195,7 +202,11 @@ export function subscribeOrders(
   onError?: (err: Error) => void,
 ) {
   const constraints: QueryConstraint[] = [orderBy('createdAt', 'desc')];
-  if (filter !== 'all') constraints.unshift(where('status', '==', filter));
+  if (filter === 'active') {
+    constraints.unshift(where('status', 'in', ACTIVE_STATUSES));
+  } else if (filter !== 'all') {
+    constraints.unshift(where('status', '==', filter));
+  }
   const q = query(ordersCollection(), ...constraints);
   return onSnapshot(
     q,
@@ -204,8 +215,44 @@ export function subscribeOrders(
   );
 }
 
+/**
+ * Mark every still-open order at the given table as `paid`. Used when staff
+ * cashes out a table at the end of a session. Returns the number of orders
+ * that were updated.
+ */
+export async function markTablePaid(tableId: string): Promise<number> {
+  const q = query(
+    ordersCollection(),
+    where('tableId', '==', tableId),
+    where('status', 'in', ACTIVE_STATUSES),
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return 0;
+  const batch = writeBatch(db);
+  snap.forEach((d) => {
+    batch.update(d.ref, { status: 'paid' satisfies OrderStatus, paidAt: serverTimestamp() });
+  });
+  await batch.commit();
+  return snap.size;
+}
+
 export function subscribeOrder(id: string, onChange: (order: Order | null) => void) {
   return onSnapshot(orderDoc(id), (snap) => onChange(snap.exists() ? snap.data() : null));
+}
+
+/**
+ * One-shot fetch of every still-open order, newest first. Used by the Tables
+ * view, which deliberately avoids a live subscription so the staff isn't
+ * disrupted by reflows mid-checkout.
+ */
+export async function fetchActiveOrders(): Promise<Order[]> {
+  const q = query(
+    ordersCollection(),
+    where('status', 'in', ACTIVE_STATUSES),
+    orderBy('createdAt', 'desc'),
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => d.data());
 }
 
 // ---------- Admin doc ----------

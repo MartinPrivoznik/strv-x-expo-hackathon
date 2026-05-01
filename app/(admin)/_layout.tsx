@@ -38,10 +38,16 @@ export default function AdminLayout() {
         animation: 'slide_from_right',
         gestureEnabled: true,
         fullScreenGestureEnabled: false,
+        // Staff use the admin panel in landscape on iPad — let the device
+        // rotate freely. iPhone admin still works in either orientation.
+        orientation: 'all',
       }}
     >
       <Stack.Screen name="login" />
-      <Stack.Screen name="orders" />
+      <Stack.Screen
+        name="orders"
+        options={{ gestureEnabled: false, fullScreenGestureEnabled: false }}
+      />
       <Stack.Screen name="order/[id]" />
     </Stack>
   );

@@ -8,6 +8,9 @@ export default function OrderingLayout() {
         animation: 'slide_from_right',
         gestureEnabled: true,
         fullScreenGestureEnabled: false,
+        // Ordering wizards (shisha pager, tea pager) are portrait-only — the
+        // gamified layouts assume a phone form factor.
+        orientation: 'portrait',
       }}
     >
       <Stack.Screen

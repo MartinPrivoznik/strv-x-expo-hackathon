@@ -66,9 +66,16 @@ export default function OrderDetailScreen() {
     mutationFn: async (status: OrderStatus) => {
       if (!id) throw new Error('No order id');
       await updateOrderStatus(id, status);
+      return status;
     },
-    onSuccess: () =>
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+    onSuccess: (status) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Once an order is marked done, the staff is finished with it on this
+      // screen — pop back to where they came from so they can keep moving.
+      if (status === 'done' && router.canGoBack()) {
+        router.back();
+      }
+    },
     onError: (err) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setError(err instanceof Error ? err.message : 'Failed to update');
@@ -129,8 +136,9 @@ export default function OrderDetailScreen() {
   }
 
   const isCancelled = order.status === 'cancelled';
-  const isCompleted = order.status === 'completed';
-  const isFinal = isCancelled || isCompleted;
+  const isDone = order.status === 'done';
+  const isPaid = order.status === 'paid';
+  const isFinal = isCancelled || isDone || isPaid;
   const tableLabel = table?.label ?? order.tableId;
   const subtitle = order.shisha && order.tea
     ? 'Shisha + Tea'
@@ -216,25 +224,13 @@ export default function OrderDetailScreen() {
             {order.status === 'preparing' ? (
               <Button
                 label={
-                  mutate.isPending && mutate.variables === 'ready'
+                  mutate.isPending && mutate.variables === 'done'
                     ? 'Updating…'
-                    : 'Mark as ready'
+                    : 'Mark as done'
                 }
                 disabled={mutate.isPending}
                 haptic={false}
-                onPress={() => mutate.mutate('ready')}
-              />
-            ) : null}
-            {order.status === 'ready' ? (
-              <Button
-                label={
-                  mutate.isPending && mutate.variables === 'completed'
-                    ? 'Updating…'
-                    : 'Mark as completed'
-                }
-                disabled={mutate.isPending}
-                haptic={false}
-                onPress={() => mutate.mutate('completed')}
+                onPress={() => mutate.mutate('done')}
               />
             ) : null}
             <Button
@@ -258,9 +254,11 @@ export default function OrderDetailScreen() {
             ]}
           >
             <ThemedText variant="small" muted>
-              {isCompleted
-                ? 'This order has been completed.'
-                : 'This order has been cancelled.'}
+              {isPaid
+                ? 'This order has been paid for.'
+                : isDone
+                  ? 'This order is done. Close the table to settle payment.'
+                  : 'This order has been cancelled.'}
             </ThemedText>
           </View>
         )}
