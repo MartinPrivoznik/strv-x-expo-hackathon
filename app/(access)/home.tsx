@@ -83,7 +83,7 @@ export default function HomeScreen() {
           </Card>
 
           <Card
-            onPress={() => router.push('/(ordering)/tea/method')}
+            onPress={() => router.push('/(ordering)/tea')}
             style={[styles.featureCard, { backgroundColor: palette.surface }]}
           >
             <View style={styles.cardIcon}>

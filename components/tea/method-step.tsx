@@ -1,38 +1,46 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Screen, useThemePalette } from '@/components/ui/screen';
-import { StepHeader } from '@/components/ui/step-header';
+import { useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
-import { useOrder } from '@/store/order-store';
+import { useOrder, type TeaMethod } from '@/store/order-store';
 
-export default function TeaMethodScreen() {
+type Props = {
+  /** Called immediately after a method is picked. */
+  onContinue: () => void;
+};
+
+export function MethodStep({ onContinue }: Props) {
   const palette = useThemePalette();
-  const router = useRouter();
   const { tea, setMethod } = useOrder();
 
-  return (
-    <Screen padded={false}>
-      <View style={styles.headerWrap}>
-        <StepHeader step={1} totalSteps={4} eyebrow="Tea · Step 1 of 4" />
-      </View>
+  const choose = (method: TeaMethod) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setMethod(method);
+    // Slight delay lets the card's selected state paint before the page glides.
+    setTimeout(onContinue, 80);
+  };
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.intro}>
           <ThemedText variant="title" serif>
             How do you want it brewed?
           </ThemedText>
           <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
-            Two paths. One ceremonial, one quick.
+            Two paths. One ceremonial, one quick. Tap to begin.
           </ThemedText>
         </View>
 
         <Card
-          onPress={() => setMethod('gongfu')}
+          onPress={() => choose('gongfu')}
           selected={tea.method === 'gongfu'}
           style={styles.methodCard}
         >
@@ -40,7 +48,9 @@ export default function TeaMethodScreen() {
             <MaterialCommunityIcons name="kettle" size={28} color={palette.accent} />
           </View>
           <View style={{ flex: 1 }}>
-            <ThemedText variant="eyebrow" muted>Traditional</ThemedText>
+            <ThemedText variant="eyebrow" muted>
+              Traditional
+            </ThemedText>
             <ThemedText variant="subtitle" serif style={{ marginTop: 2 }}>
               Gong Fu
             </ThemedText>
@@ -51,7 +61,7 @@ export default function TeaMethodScreen() {
         </Card>
 
         <Card
-          onPress={() => setMethod('single')}
+          onPress={() => choose('single')}
           selected={tea.method === 'single'}
           style={styles.methodCard}
         >
@@ -59,7 +69,9 @@ export default function TeaMethodScreen() {
             <MaterialCommunityIcons name="cup" size={28} color={palette.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <ThemedText variant="eyebrow" muted>Simple</ThemedText>
+            <ThemedText variant="eyebrow" muted>
+              Simple
+            </ThemedText>
             <ThemedText variant="subtitle" serif style={{ marginTop: 2 }}>
               Single Brew
             </ThemedText>
@@ -69,22 +81,17 @@ export default function TeaMethodScreen() {
           </View>
         </Card>
       </ScrollView>
-
-      <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
-        <Button
-          label="Pick your tea"
-          onPress={() => router.push('/(ordering)/tea/select')}
-          disabled={!tea.method}
-          iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
-        />
-      </View>
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerWrap: { paddingHorizontal: Spacing.xl },
-  scroll: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xxxl, gap: Spacing.lg },
+  container: { flex: 1 },
+  scroll: {
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.xxxl,
+    gap: Spacing.lg,
+  },
   intro: { marginBottom: Spacing.sm },
   methodCard: {
     flexDirection: 'row',
@@ -93,13 +100,10 @@ const styles = StyleSheet.create({
     minHeight: 120,
   },
   icon: {
-    width: 60, height: 60, borderRadius: Radius.lg,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  footer: {
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.lg,
-    borderTopWidth: 1,
+    width: 60,
+    height: 60,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -2,24 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
 
 import { CATEGORY_COLORS, CATEGORY_LABELS, TEAWARE, TEA_BY_ID } from '@/components/tea/teas';
 import { TeaCup } from '@/components/tea/tea-cup';
 import { TeaTray } from '@/components/tea/tea-tray';
 import { Teapot } from '@/components/tea/teapot';
 import { Button } from '@/components/ui/button';
-import { Screen, useThemePalette } from '@/components/ui/screen';
-import { StepHeader } from '@/components/ui/step-header';
+import { useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
 import { Radius, Spacing } from '@/constants/theme';
@@ -29,12 +20,16 @@ import { ingredientArrayToPercents } from '@/lib/shisha';
 import { useOrder } from '@/store/order-store';
 import { useTable } from '@/store/table-store';
 
-export default function TeaConfirmScreen() {
+type Props = {
+  /** Called once the order has been successfully written to Firestore. */
+  onSubmitted: () => void;
+};
+
+export function ConfirmStep({ onSubmitted }: Props) {
   const palette = useThemePalette();
   const router = useRouter();
   const { table } = useTable();
-  const { tea, shisha, resetTea, resetShisha } = useOrder();
-  const [submitted, setSubmitted] = useState(false);
+  const { tea, shisha } = useOrder();
   const [error, setError] = useState<string | null>(null);
 
   const selectedTea = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
@@ -72,7 +67,7 @@ export default function TeaConfirmScreen() {
     },
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setSubmitted(true);
+      onSubmitted();
     },
     onError: (err) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -90,24 +85,10 @@ export default function TeaConfirmScreen() {
     router.push('/(ordering)/shisha');
   };
 
-  if (submitted) {
-    return (
-      <TeaSuccessView
-        onDone={() => {
-          resetTea();
-          resetShisha();
-          router.replace('/(access)/home');
-        }}
-      />
-    );
-  }
+  const canSubmit = !!(selectedTea && tea.teaware) && !submit.isPending;
 
   return (
-    <Screen padded={false}>
-      <View style={styles.headerWrap}>
-        <StepHeader step={4} totalSteps={4} eyebrow="Tea · Step 4 of 4" />
-      </View>
-
+    <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.intro}>
           <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
@@ -214,6 +195,7 @@ export default function TeaConfirmScreen() {
         <Button
           label={submit.isPending ? 'Sending…' : 'Send order'}
           onPress={handleConfirm}
+          disabled={!canSubmit}
           iconRight={<Ionicons name="checkmark" size={20} color={palette.background} />}
           style={shishaInOrder ? undefined : { marginTop: Spacing.sm }}
         />
@@ -225,7 +207,7 @@ export default function TeaConfirmScreen() {
         variant="error"
         onDismiss={() => setError(null)}
       />
-    </Screen>
+    </View>
   );
 }
 
@@ -245,54 +227,11 @@ function Divider() {
   return <View style={[styles.divider, { backgroundColor: palette.border }]} />;
 }
 
-function TeaSuccessView({ onDone }: { onDone: () => void }) {
-  const palette = useThemePalette();
-  const scale = useSharedValue(0);
-  const ring = useSharedValue(0);
-
-  useEffect(() => {
-    scale.value = withDelay(120, withSpring(1, { damping: 10, stiffness: 160 }));
-    ring.value = withDelay(80, withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) }));
-  }, [scale, ring]);
-
-  const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const ringStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 0.6 + ring.value * 0.6 }],
-    opacity: 1 - ring.value,
-  }));
-
-  return (
-    <Screen>
-      <View style={styles.successWrap}>
-        <View style={styles.checkArea}>
-          <Animated.View style={[styles.ring, { borderColor: palette.primary }, ringStyle]} />
-          <Animated.View style={[styles.check, { backgroundColor: palette.primary }, checkStyle]}>
-            <Ionicons name="leaf" size={42} color={palette.background} />
-          </Animated.View>
-        </View>
-
-        <ThemedText variant="display" rounded align="center" style={{ marginTop: Spacing.xl, fontWeight: '700' }}>
-          Brewing now
-        </ThemedText>
-        <ThemedText variant="body" muted align="center" style={{ marginTop: Spacing.sm, maxWidth: 320 }}>
-          Water&apos;s on. We&apos;ll bring your tea to the table when it&apos;s ready.
-        </ThemedText>
-      </View>
-
-      <View style={[styles.footer, { borderTopColor: palette.border }]}>
-        <Button label="Back to menu" onPress={onDone} variant="secondary" />
-      </View>
-    </Screen>
-  );
-}
-
 const styles = StyleSheet.create({
-  headerWrap: { paddingHorizontal: Spacing.xl },
+  container: { flex: 1 },
   scroll: { paddingBottom: Spacing.xxxl, gap: Spacing.xl },
   intro: { paddingHorizontal: Spacing.xl },
-  trayWrap: {
-    alignItems: 'center',
-  },
+  trayWrap: { alignItems: 'center' },
   teapotSlot: {
     position: 'absolute',
     top: 14,
@@ -340,17 +279,5 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     paddingBottom: Spacing.lg,
     borderTopWidth: 1,
-  },
-  successWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl },
-  checkArea: { width: 160, height: 160, alignItems: 'center', justifyContent: 'center' },
-  ring: {
-    position: 'absolute',
-    width: 160, height: 160,
-    borderRadius: 80,
-    borderWidth: 2,
-  },
-  check: {
-    width: 96, height: 96, borderRadius: 48,
-    alignItems: 'center', justifyContent: 'center',
   },
 });
