@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { BowlVisual } from '@/components/shisha/bowl-visual';
+import { HookahCrown } from '@/components/shisha/hookah-crown';
 import { Smoke } from '@/components/shisha/smoke';
 import { Button } from '@/components/ui/button';
 import { Screen, useThemePalette } from '@/components/ui/screen';
@@ -19,6 +19,9 @@ export default function ShishaStrengthScreen() {
   const router = useRouter();
   const { shisha, setStrength } = useOrder();
 
+  // Map 1..10 → 0..1 heat used by the HMS coal glow
+  const heat = (shisha.strength - 1) / 9;
+
   return (
     <Screen padded={false}>
       <View style={styles.headerWrap}>
@@ -26,20 +29,27 @@ export default function ShishaStrengthScreen() {
       </View>
 
       <View style={styles.intro}>
-        <ThemedText variant="title" serif>
+        <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
           Set the heat
         </ThemedText>
         <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
-          A whisper or an inferno? Drag to feel the smoke change.
+          The HMS is on. Dial the coals from a whisper to an inferno.
         </ThemedText>
       </View>
 
       <View style={styles.stage}>
-        <View style={styles.smokeWrap}>
-          <Smoke intensity={shisha.strength} size={240} />
+        {/* Smoke layer — centered above the HMS, behind the crown */}
+        <View style={styles.smokeWrap} pointerEvents="none">
+          <Smoke intensity={shisha.strength} size={260} />
         </View>
-        <View pointerEvents="none" style={styles.bowlOnTop}>
-          <BowlVisual ingredients={shisha.ingredients} size={200} />
+        {/* Crown with HMS on top, coals glowing per heat */}
+        <View pointerEvents="none" style={styles.crownOnTop}>
+          <HookahCrown
+            ingredients={shisha.ingredients}
+            scale={0.95}
+            showHms
+            heat={heat}
+          />
         </View>
       </View>
 
@@ -51,7 +61,7 @@ export default function ShishaStrengthScreen() {
               {shisha.strength}
             </ThemedText>
           </View>
-          <View style={[styles.label, { backgroundColor: palette.background }]}>
+          <View style={[styles.label, { backgroundColor: palette.surfaceAlt }]}>
             <ThemedText variant="small" rounded style={{ fontWeight: '600' }}>
               {LABELS[shisha.strength]}
             </ThemedText>
@@ -96,9 +106,9 @@ const styles = StyleSheet.create({
   },
   smokeWrap: {
     position: 'absolute',
-    bottom: 80,
+    bottom: 100,
   },
-  bowlOnTop: {
+  crownOnTop: {
     marginBottom: Spacing.xs,
   },
   controls: {

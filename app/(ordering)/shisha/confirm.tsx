@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { BowlVisual } from '@/components/shisha/bowl-visual';
+import { HookahCrown } from '@/components/shisha/hookah-crown';
 import { INGREDIENT_BY_ID } from '@/components/shisha/ingredients';
 import { Button } from '@/components/ui/button';
 import { Screen, useThemePalette } from '@/components/ui/screen';
@@ -56,7 +56,7 @@ export default function ShishaConfirmScreen() {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.intro}>
-          <ThemedText variant="title" serif>Almost ready</ThemedText>
+          <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>Almost ready</ThemedText>
           <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
             Take a last look. We&apos;ll prepare it just like this.
           </ThemedText>
@@ -64,7 +64,7 @@ export default function ShishaConfirmScreen() {
 
         <View style={styles.summaryCard}>
           <View style={[styles.bowlMini, { backgroundColor: palette.surfaceAlt }]}>
-            <BowlVisual ingredients={shisha.ingredients} size={140} />
+            <HookahCrown ingredients={shisha.ingredients} scale={0.7} />
           </View>
 
           <View style={{ gap: Spacing.md, paddingTop: Spacing.lg }}>
@@ -145,7 +145,7 @@ function SuccessView({ onDone }: { onDone: () => void }) {
           </Animated.View>
         </View>
 
-        <ThemedText variant="display" serif align="center" style={{ marginTop: Spacing.xl }}>
+        <ThemedText variant="display" rounded align="center" style={{ marginTop: Spacing.xl, fontWeight: '700' }}>
           On its way
         </ThemedText>
         <ThemedText variant="body" muted align="center" style={{ marginTop: Spacing.sm, maxWidth: 320 }}>

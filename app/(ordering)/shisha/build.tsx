@@ -1,191 +1,319 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Dimensions, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BowlVisual } from '@/components/shisha/bowl-visual';
-import { INGREDIENTS } from '@/components/shisha/ingredients';
-import { IngredientPill } from '@/components/shisha/ingredient-pill';
+import { FLAVOR_GROUPS, type FlavorGroupId } from '@/components/shisha/ingredients';
+import { GroupTabs } from '@/components/shisha/group-tabs';
+import { HookahCrown } from '@/components/shisha/hookah-crown';
+import { IngredientTile } from '@/components/shisha/ingredient-tile';
+import { ThrowParticle, type ThrowParticleSpec } from '@/components/shisha/throw-particle';
 import { Button } from '@/components/ui/button';
 import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
-import { ingredientPercentages, useOrder } from '@/store/order-store';
+import { useOrder, type IngredientId } from '@/store/order-store';
+
+const COLUMNS = 4;
+const SCREEN = Dimensions.get('window');
 
 export default function ShishaBuildScreen() {
   const palette = useThemePalette();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { shisha, addIngredient, undoIngredient, resetShisha } = useOrder();
 
   const fillCount = shisha.ingredients.length;
   const fillPercent = fillCount * 10;
   const isFull = fillCount >= 10;
 
-  const percentages = useMemo(() => ingredientPercentages(shisha.ingredients), [shisha.ingredients]);
+  const [activeGroup, setActiveGroup] = useState<FlavorGroupId>('fruity');
+  const group = useMemo(
+    () => FLAVOR_GROUPS.find((g) => g.id === activeGroup) ?? FLAVOR_GROUPS[0],
+    [activeGroup],
+  );
 
-  // Pulse the percent number when it reaches 100
+  // Particle layer
+  const [particles, setParticles] = useState<ThrowParticleSpec[]>([]);
+  const removeParticle = useCallback((id: string) => {
+    setParticles((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  // Crown anchor — we measure where the bowl opening sits in screen coords
+  const crownRef = useRef<View>(null);
+  const [crownAnchor, setCrownAnchor] = useState<{ x: number; y: number } | null>(null);
+
+  const measureCrown = useCallback(() => {
+    crownRef.current?.measureInWindow((x, y, w, h) => {
+      // Bowl opening sits ~14% from top of crown component.
+      setCrownAnchor({ x: x + w / 2, y: y + h * 0.14 });
+    });
+  }, []);
+
+  // Pulse the % when bowl tops up
   const pulse = useSharedValue(1);
   useEffect(() => {
     if (isFull) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       pulse.value = withSequence(
-        withSpring(1.15, { damping: 6, stiffness: 220 }),
-        withSpring(1, { damping: 8, stiffness: 200 }),
+        withSpring(1.12, { damping: 8, stiffness: 220 }),
+        withSpring(1, { damping: 10, stiffness: 200 }),
       );
     }
   }, [isFull, pulse]);
 
-  // Subtle bowl float
-  const float = useSharedValue(0);
-  useEffect(() => {
-    float.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 2400 }),
-        withTiming(0, { duration: 2400 }),
-      ),
-      -1,
-      true,
-    );
-  }, [float]);
-  const bowlStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -2 + float.value * -6 }],
-  }));
+  const percentStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
-  const percentStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pulse.value }],
-  }));
+  const handleThrow = useCallback(
+    (id: IngredientId, emoji: string) => {
+      if (isFull) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        return;
+      }
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      // a second softer hit ~120ms later sells the "handful release"
+      setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft), 110);
+
+      const target = crownAnchor ?? { x: SCREEN.width / 2, y: SCREEN.height * 0.28 };
+
+      // Spawn a HANDFUL — 5-8 particles in a spread. Each particle independently
+      // hits or misses; the 10% mechanic still applies per tap.
+      const count = 5 + Math.floor(Math.random() * 4);
+      const baseId = `${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const handCenterX = SCREEN.width / 2 + (Math.random() - 0.5) * 80;
+      const handY = SCREEN.height - insets.bottom - 110;
+
+      const burst: ThrowParticleSpec[] = [];
+      for (let i = 0; i < count; i++) {
+        const willMiss = Math.random() < 0.42;
+
+        // Jitter spawn around the "hand" position
+        const startX = handCenterX + (Math.random() - 0.5) * 70;
+        const startY = handY + (Math.random() - 0.5) * 24;
+
+        const endX = willMiss
+          ? Math.random() < 0.5
+            ? -50 - Math.random() * 80
+            : SCREEN.width + 50 + Math.random() * 80
+          : target.x + (Math.random() - 0.5) * 56;
+        const endY = willMiss ? target.y - 80 - Math.random() * 90 : target.y + 6 + (Math.random() - 0.5) * 6;
+
+        const arcHeight = 220 + Math.random() * 110;
+        const rotateDeg = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720);
+        const duration = willMiss ? 880 + Math.random() * 220 : 700 + Math.random() * 180;
+        const startDelay = i * 35 + Math.random() * 25;
+        const size = 30 + Math.random() * 14; // 30..44
+
+        burst.push({
+          id: `${baseId}-${i}`,
+          emoji,
+          startX,
+          startY,
+          endX,
+          endY,
+          arcHeight,
+          rotateDeg,
+          duration,
+          startDelay,
+          size,
+          miss: willMiss,
+        });
+      }
+
+      setParticles((prev) => [...prev, ...burst]);
+      // Mechanic: ONE tap = +10% layer, regardless of how many particles missed visually
+      addIngredient(id);
+    },
+    [isFull, crownAnchor, insets.bottom, addIngredient],
+  );
+
+  const handleUndo = () => {
+    if (fillCount === 0) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    undoIngredient();
+  };
+
+  const handleReset = () => {
+    if (fillCount === 0) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+    resetShisha();
+  };
+
+  const onCrownLayout = (_e: LayoutChangeEvent) => {
+    // Layout settled — measure absolute screen position
+    requestAnimationFrame(measureCrown);
+  };
+
+  // Build grid rows
+  const rows = useMemo(() => {
+    const items = group.ingredients;
+    const out: typeof items[] = [];
+    for (let i = 0; i < items.length; i += COLUMNS) {
+      out.push(items.slice(i, i + COLUMNS));
+    }
+    return out;
+  }, [group]);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const id of shisha.ingredients) c[id] = (c[id] ?? 0) + 1;
+    return c;
+  }, [shisha.ingredients]);
 
   return (
-    <Screen padded={false}>
-      <View style={styles.headerWrap}>
-        <StepHeader step={1} totalSteps={3} eyebrow="Shisha · Step 1 of 3" />
-      </View>
+    <View style={{ flex: 1, backgroundColor: palette.background }}>
+      <Screen padded={false}>
+        <View style={styles.headerWrap}>
+          <StepHeader step={1} totalSteps={3} eyebrow="Shisha · Step 1 of 3" />
+        </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
         <View style={styles.intro}>
-          <ThemedText variant="title" serif>
-            Build your bowl
+          <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
+            Build the bowl
           </ThemedText>
-          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
-            Tap an ingredient to add a 10% layer. Mix until your bowl is full.
+          <ThemedText variant="small" muted style={{ marginTop: 4 }}>
+            Tap a flavor to throw it at the crown.
           </ThemedText>
         </View>
 
         <View style={styles.stage}>
-          <Animated.View style={bowlStyle}>
-            <BowlVisual ingredients={shisha.ingredients} size={220} />
+          <View ref={crownRef} onLayout={onCrownLayout} collapsable={false}>
+            <HookahCrown ingredients={shisha.ingredients} scale={0.85} />
+          </View>
+        </View>
+
+        <View style={styles.statusRow}>
+          <Animated.View style={[styles.percentChip, { backgroundColor: palette.surface, borderColor: palette.border }, percentStyle]}>
+            <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
+              {fillPercent}%
+            </ThemedText>
+            <ThemedText variant="micro" muted>
+              {isFull ? 'crown packed' : `${10 - fillCount} left`}
+            </ThemedText>
           </Animated.View>
 
-          <View style={[styles.percentBadge, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-            <Animated.View style={percentStyle}>
-              <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
-                {fillPercent}%
-              </ThemedText>
-            </Animated.View>
-            <ThemedText variant="micro" muted>
-              {isFull ? 'Bowl full' : `${10 - fillCount} layers left`}
-            </ThemedText>
+          <View style={styles.actionsRight}>
+            <Pressable
+              onPress={handleUndo}
+              disabled={fillCount === 0}
+              style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border, opacity: fillCount === 0 ? 0.4 : 1 }]}
+            >
+              <Ionicons name="arrow-undo" size={16} color={palette.text} />
+            </Pressable>
+            <Pressable
+              onPress={handleReset}
+              disabled={fillCount === 0}
+              style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border, opacity: fillCount === 0 ? 0.4 : 1 }]}
+            >
+              <Ionicons name="refresh" size={16} color={palette.text} />
+            </Pressable>
           </View>
-
-          <Pressable
-            onPress={() => {
-              if (fillCount === 0) return;
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              undoIngredient();
-            }}
-            disabled={fillCount === 0}
-            style={[styles.undo, { backgroundColor: palette.surface, borderColor: palette.border, opacity: fillCount === 0 ? 0.4 : 1 }]}
-          >
-            <Ionicons name="arrow-undo" size={16} color={palette.text} />
-            <ThemedText variant="small" rounded>Undo</ThemedText>
-          </Pressable>
         </View>
 
-        <View style={styles.list}>
-          <View style={styles.listHeader}>
-            <ThemedText variant="eyebrow" muted>Ingredients</ThemedText>
-            {fillCount > 0 ? (
-              <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid); resetShisha(); }} hitSlop={10}>
-                <ThemedText variant="micro" color={palette.danger} style={{ letterSpacing: 1, textTransform: 'uppercase', fontWeight: '600' }}>
-                  Reset
-                </ThemedText>
-              </Pressable>
-            ) : null}
+        <View style={styles.flavorPanel}>
+          <GroupTabs groups={FLAVOR_GROUPS} active={activeGroup} onChange={setActiveGroup} />
+
+          <View style={styles.grid}>
+            {rows.map((row, ri) => (
+              <View key={ri} style={styles.row}>
+                {row.map((ing) => (
+                  <IngredientTile
+                    key={ing.id}
+                    ingredient={ing}
+                    count={counts[ing.id] ?? 0}
+                    disabled={isFull}
+                    onPress={() => handleThrow(ing.id, ing.emoji)}
+                  />
+                ))}
+                {/* fill blank cells so single-row groups still align */}
+                {Array.from({ length: COLUMNS - row.length }).map((_, i) => (
+                  <View key={`gap-${i}`} style={styles.gapCell} />
+                ))}
+              </View>
+            ))}
           </View>
-
-          {INGREDIENTS.map((ing) => (
-            <IngredientPill
-              key={ing.id}
-              ingredient={ing}
-              count={percentages[ing.id] / 10}
-              disabled={isFull}
-              onPress={() => addIngredient(ing.id)}
-            />
-          ))}
         </View>
-      </ScrollView>
 
-      <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
-        <Button
-          label={isFull ? 'Set the heat' : `Continue (${fillPercent}%)`}
-          onPress={() => router.push('/(ordering)/shisha/strength')}
-          disabled={!isFull}
-          iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
-        />
+        <View style={[styles.footer, { borderTopColor: palette.border }]}>
+          <Button
+            label={isFull ? 'Set the heat' : `Continue · ${fillPercent}%`}
+            onPress={() => router.push('/(ordering)/shisha/strength')}
+            disabled={!isFull}
+            iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
+          />
+        </View>
+      </Screen>
+
+      {/* Particle overlay — full-screen, no padding/safe-area, screen-absolute coords */}
+      <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+        {particles.map((p) => (
+          <ThrowParticle key={p.id} particle={p} onComplete={removeParticle} />
+        ))}
       </View>
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: Spacing.xl },
-  scroll: { paddingBottom: Spacing.xxxl, gap: Spacing.xl },
-  intro: { paddingHorizontal: Spacing.xl },
+  intro: { paddingHorizontal: Spacing.xl, marginBottom: Spacing.md },
   stage: {
     alignItems: 'center',
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
   },
-  percentBadge: {
-    alignItems: 'center',
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    minWidth: 140,
-  },
-  undo: {
-    position: 'absolute',
-    top: Spacing.lg,
-    right: Spacing.xl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
-  list: { paddingHorizontal: Spacing.xl, gap: Spacing.sm },
-  listHeader: {
+  statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.xs,
+    paddingHorizontal: Spacing.xl,
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.lg,
+  },
+  percentChip: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 10,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  actionsRight: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  iconBtn: {
+    width: 40, height: 40,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  flavorPanel: {
+    flex: 1,
+    paddingHorizontal: Spacing.xl,
+    gap: Spacing.md,
+  },
+  grid: {
+    flex: 1,
+    gap: Spacing.sm,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  gapCell: {
+    flex: 1,
+    aspectRatio: 1,
   },
   footer: {
     paddingHorizontal: Spacing.xl,

@@ -39,7 +39,7 @@ export default function HomeScreen() {
             <ThemedText variant="eyebrow" muted>
               Choose your ritual
             </ThemedText>
-            <ThemedText variant="display" serif style={{ marginTop: Spacing.xs }}>
+            <ThemedText variant="display" rounded style={{ marginTop: Spacing.xs }}>
               What will it be{'\n'}today?
             </ThemedText>
             <ThemedText variant="body" muted style={{ marginTop: Spacing.md, lineHeight: 24 }}>
@@ -60,7 +60,7 @@ export default function HomeScreen() {
               <ThemedText variant="eyebrow" muted>
                 Build your bowl
               </ThemedText>
-              <ThemedText variant="title" serif style={{ marginTop: 2 }}>
+              <ThemedText variant="title" rounded style={{ marginTop: 2 }}>
                 Shisha
               </ThemedText>
               <ThemedText variant="small" muted style={{ marginTop: Spacing.sm }}>
@@ -83,7 +83,7 @@ export default function HomeScreen() {
               <ThemedText variant="eyebrow" muted>
                 Brew with intention
               </ThemedText>
-              <ThemedText variant="title" serif style={{ marginTop: 2 }}>
+              <ThemedText variant="title" rounded style={{ marginTop: 2 }}>
                 Tea
               </ThemedText>
               <ThemedText variant="small" muted style={{ marginTop: Spacing.sm }}>

@@ -56,7 +56,7 @@ export default function AccessScreen() {
         <ThemedText variant="eyebrow" muted align="center">
           Welcome to
         </ThemedText>
-        <ThemedText variant="display" serif align="center" style={styles.brand}>
+        <ThemedText variant="display" rounded align="center" style={[styles.brand, { fontWeight: '700' }]}>
           Cha · Hà
         </ThemedText>
         <ThemedText variant="small" muted align="center" style={styles.tagline}>
@@ -79,7 +79,7 @@ export default function AccessScreen() {
         </View>
 
         <View style={styles.scanCopy}>
-          <ThemedText variant="subtitle" serif align="center">
+          <ThemedText variant="subtitle" rounded align="center" style={{ fontWeight: '600' }}>
             Scan the QR code on your table
           </ThemedText>
           <ThemedText variant="small" muted align="center" style={{ marginTop: Spacing.xs }}>

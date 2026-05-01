@@ -6,11 +6,16 @@ export type IngredientId =
   | 'lemon'
   | 'grape'
   | 'strawberry'
+  | 'peach'
+  | 'watermelon'
+  | 'blueberry'
   | 'mint'
+  | 'basil'
+  | 'eucalyptus'
   | 'ice';
 
 export type ShishaOrder = {
-  ingredients: IngredientId[]; // ordered list of 10% drops, max 10 entries
+  ingredients: IngredientId[]; // ordered list, each = 10%, max 10
   strength: number; // 1..10
 };
 
@@ -142,7 +147,8 @@ export function useOrder(): OrderContextValue {
 
 export function ingredientPercentages(ingredients: IngredientId[]): Record<IngredientId, number> {
   const counts: Record<IngredientId, number> = {
-    apple: 0, mango: 0, lemon: 0, grape: 0, strawberry: 0, mint: 0, ice: 0,
+    apple: 0, mango: 0, lemon: 0, grape: 0, strawberry: 0, peach: 0,
+    watermelon: 0, blueberry: 0, mint: 0, basil: 0, eucalyptus: 0, ice: 0,
   };
   for (const i of ingredients) counts[i] += 10;
   return counts;
