@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Image,
   Linking,
   Platform,
   Pressable,
@@ -249,27 +250,25 @@ export default function AccessScreen() {
         style={[styles.topOverlay, { paddingTop: insets.top + Spacing.lg }]}
         pointerEvents="box-none"
       >
-        <ThemedText
-          variant="eyebrow"
-          align="center"
-          style={[styles.eyebrow, { color: 'rgba(255,255,255,0.7)' }]}
-        >
-          Welcome to
-        </ThemedText>
+        <Image
+          source={require('@/assets/images/klubcajovna.png')}
+          style={styles.logoOnCamera}
+          resizeMode="contain"
+        />
         <ThemedText
           variant="display"
-          rounded
+          serif
           align="center"
           style={[styles.brand, { color: '#fff', fontWeight: '700' }]}
         >
-          Cha · Hà
+          Klub Čajovna
         </ThemedText>
         <ThemedText
           variant="small"
           align="center"
-          style={[styles.tagline, { color: 'rgba(255,255,255,0.65)' }]}
+          style={[styles.tagline, { color: 'rgba(255,255,255,0.7)' }]}
         >
-          Tearoom & Shisha Lounge
+          Čaj · Vodní dýmka · Klid
         </ThemedText>
       </View>
 
@@ -529,6 +528,12 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     letterSpacing: 1.6,
+  },
+  logoOnCamera: {
+    width: 80,
+    height: 80,
+    marginBottom: Spacing.xs,
+    tintColor: '#fff',
   },
   brand: {
     marginTop: Spacing.xs,

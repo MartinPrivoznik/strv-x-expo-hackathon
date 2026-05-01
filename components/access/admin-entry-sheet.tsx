@@ -1,6 +1,7 @@
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BlurModal } from '@/components/ui/blur-modal';
 import { Button } from '@/components/ui/button';
 import { useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
@@ -17,58 +18,37 @@ export function AdminEntrySheet({ visible, onClose, onAdminLogin }: AdminEntrySh
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: palette.surface,
-              paddingBottom: insets.bottom + Spacing.lg,
-            },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: palette.border }]} />
-          <ThemedText variant="title" rounded>
-            Staff access
-          </ThemedText>
-          <ThemedText variant="small" muted>
-            Sign in to manage incoming orders.
-          </ThemedText>
-          <View style={styles.actions}>
-            <Button
-              label="Admin login"
-              onPress={() => {
-                onClose();
-                onAdminLogin();
-              }}
-            />
-            <Button label="Cancel" variant="ghost" onPress={onClose} />
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <BlurModal visible={visible} onClose={onClose} variant="sheet">
+      <View
+        style={[
+          styles.body,
+          { paddingBottom: insets.bottom + Spacing.lg },
+        ]}
+      >
+        <View style={[styles.handle, { backgroundColor: palette.border }]} />
+        <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
+          Staff access
+        </ThemedText>
+        <ThemedText variant="small" muted>
+          Sign in to manage incoming orders.
+        </ThemedText>
+        <View style={styles.actions}>
+          <Button
+            label="Admin login"
+            onPress={() => {
+              onClose();
+              onAdminLogin();
+            }}
+          />
+          <Button label="Cancel" variant="ghost" onPress={onClose} />
+        </View>
+      </View>
+    </BlurModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    paddingTop: Spacing.md,
-    paddingHorizontal: Spacing.xl,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
+  body: {
     gap: Spacing.md,
   },
   handle: {

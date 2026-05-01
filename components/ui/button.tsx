@@ -3,9 +3,9 @@ import { forwardRef } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { Radius, Spacing, Type } from '@/constants/theme';
-import { ThemedText } from '@/components/ui/text';
 import { useThemePalette } from '@/components/ui/screen';
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Shadow, Spacing, Type } from '@/constants/theme';
 
 type Variant = 'primary' | 'secondary' | 'ghost';
 
@@ -30,12 +30,12 @@ export const Button = forwardRef<View, Props>(function Button(
   const pressed = useSharedValue(0);
 
   const bg =
-    variant === 'primary' ? palette.primary
+    variant === 'primary' ? palette.accent
       : variant === 'secondary' ? palette.surface
       : 'transparent';
 
   const fg =
-    variant === 'primary' ? palette.background
+    variant === 'primary' ? '#FFFFFF'
       : variant === 'secondary' ? palette.text
       : palette.text;
 
@@ -45,8 +45,8 @@ export const Button = forwardRef<View, Props>(function Button(
       : 'transparent';
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - pressed.value * 0.04 }],
-    opacity: 1 - pressed.value * 0.1,
+    transform: [{ scale: 1 - pressed.value * 0.03 }],
+    opacity: 1 - pressed.value * 0.08,
   }));
 
   return (
@@ -56,7 +56,7 @@ export const Button = forwardRef<View, Props>(function Button(
         pressed.value = withTiming(1, { duration: 90 });
       }}
       onPressOut={() => {
-        pressed.value = withTiming(0, { duration: 140 });
+        pressed.value = withTiming(0, { duration: 160 });
       }}
       onPress={(e) => {
         if (disabled) return;
@@ -66,11 +66,13 @@ export const Button = forwardRef<View, Props>(function Button(
       disabled={disabled}
       style={[
         styles.base,
+        variant === 'primary' && Shadow.md,
         {
           backgroundColor: bg,
           borderColor: border,
           borderWidth: variant === 'primary' ? 0 : 1,
           opacity: disabled ? 0.45 : 1,
+          shadowColor: variant === 'primary' ? palette.accent : '#000',
         },
         animatedStyle,
         style,

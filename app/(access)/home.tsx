@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { TEAS } from '@/components/tea/teas';
 import { Card } from '@/components/ui/card';
@@ -28,14 +28,29 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <View style={[styles.tableTag, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-            <View style={[styles.dot, { backgroundColor: palette.primary }]} />
-            <ThemedText variant="small" rounded>
-              {table?.label ?? 'Table'}
-            </ThemedText>
-            <Pressable onPress={handleLeave} hitSlop={8}>
-              <Ionicons name="close" size={14} color={palette.textMuted} />
-            </Pressable>
+          <View style={styles.brandRow}>
+            <Image
+              source={require('@/assets/images/klubcajovna.png')}
+              style={[styles.logoMark, { tintColor: palette.accent }]}
+              resizeMode="contain"
+            />
+            <View style={{ flex: 1 }}>
+              <ThemedText variant="micro" muted style={styles.brandEyebrow}>
+                KLUB ČAJOVNA
+              </ThemedText>
+              <ThemedText variant="small" muted>
+                Čaj · Vodní dýmka
+              </ThemedText>
+            </View>
+            <View style={[styles.tableTag, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+              <View style={[styles.dot, { backgroundColor: palette.accent }]} />
+              <ThemedText variant="small" rounded>
+                {table?.label ?? 'Table'}
+              </ThemedText>
+              <Pressable onPress={handleLeave} hitSlop={8}>
+                <Ionicons name="close" size={14} color={palette.textMuted} />
+              </Pressable>
+            </View>
           </View>
 
           <View style={{ marginTop: Spacing.xl }}>
@@ -127,6 +142,19 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   scroll: { paddingTop: Spacing.lg, paddingBottom: Spacing.xxl, gap: Spacing.xxl },
   header: {},
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  logoMark: {
+    width: 40,
+    height: 40,
+  },
+  brandEyebrow: {
+    letterSpacing: 1.6,
+    fontWeight: '700',
+  },
   tableTag: {
     flexDirection: 'row',
     alignItems: 'center',
