@@ -1,10 +1,9 @@
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   runOnJS,
-  scrollTo,
-  useAnimatedRef,
   useAnimatedScrollHandler,
   useSharedValue,
 } from 'react-native-reanimated';
@@ -28,12 +27,19 @@ const EYEBROWS = [
 export default function ShishaPager() {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { resetShisha, resetTea } = useOrder();
+  const { shisha, resetShisha, resetTea } = useOrder();
 
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const progress = useSharedValue(0); // 0..NUM_STEPS-1
+  // Standard ScrollView ref so we can call .scrollTo({ x, animated }) from JS.
+  // (Reanimated's `scrollTo` is a worklet — calling it from a button onPress no-ops.)
+  // The wrapped Animated.ScrollView still forwards the underlying ScrollView API.
+  const scrollRef = useRef<Animated.ScrollView>(null);
+  const progress = useSharedValue(0); // 0..NUM_STEPS-1 — drives the dots
   const [page, setPage] = useState(0);
   const [submitted, setSubmitted] = useState(false);
+
+  // Gating: user can only step forward off page 0 once the bowl is full.
+  const isBowlFull = shisha.ingredients.length === 10;
+  const canAdvanceFromBuild = isBowlFull;
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (e) => {
@@ -48,11 +54,11 @@ export default function ShishaPager() {
   const goToPage = useCallback(
     (idx: number) => {
       const target = Math.max(0, Math.min(NUM_STEPS - 1, idx));
-      // scrollTo from Reanimated runs on the UI thread for a smooth glide.
-      scrollTo(scrollRef, target * width, 0, true);
+      // Native ScrollView.scrollTo runs from any thread.
+      scrollRef.current?.scrollTo({ x: target * width, animated: true });
       setPage(target);
     },
-    [scrollRef, width],
+    [width],
   );
 
   const handleBack = useCallback(() => {
@@ -64,6 +70,18 @@ export default function ShishaPager() {
       router.replace('/(access)/home');
     }
   }, [goToPage, page, router]);
+
+  const handleContinueFromBuild = useCallback(() => {
+    if (!canAdvanceFromBuild) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+    goToPage(1);
+  }, [canAdvanceFromBuild, goToPage]);
+
+  const handleContinueFromStrength = useCallback(() => {
+    goToPage(2);
+  }, [goToPage]);
 
   const handleSubmitted = useCallback(() => {
     setSubmitted(true);
@@ -80,6 +98,10 @@ export default function ShishaPager() {
       />
     );
   }
+
+  // Block forward swiping off the build page until the bowl is full.
+  // Backward swiping from later pages is always allowed.
+  const scrollEnabled = page > 0 || canAdvanceFromBuild;
 
   return (
     <Screen padded={false}>
@@ -101,13 +123,14 @@ export default function ShishaPager() {
         scrollEventThrottle={16}
         onScroll={scrollHandler}
         decelerationRate="fast"
+        scrollEnabled={scrollEnabled}
         style={styles.scroll}
       >
         <View style={[styles.page, { width }]}>
-          <BuildStep onContinue={() => goToPage(1)} isActive={page === 0} />
+          <BuildStep onContinue={handleContinueFromBuild} isActive={page === 0} />
         </View>
         <View style={[styles.page, { width }]}>
-          <StrengthStep onContinue={() => goToPage(2)} />
+          <StrengthStep onContinue={handleContinueFromStrength} />
         </View>
         <View style={[styles.page, { width }]}>
           <ConfirmStep onSubmitted={handleSubmitted} />
