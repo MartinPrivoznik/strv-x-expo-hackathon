@@ -35,9 +35,22 @@ export const OrderRow = memo(function OrderRow({
 
   const summary = useMemo(() => {
     if (order.type === 'shisha') {
-      const ingredients = Object.entries(order.payload.ingredients)
-        .map(([k, v]) => `${k} ${v}%`)
-        .join(' · ');
+      const raw = order.payload.ingredients as unknown;
+      let pairs: [string, number][] = [];
+      if (Array.isArray(raw)) {
+        const counts: Record<string, number> = {};
+        for (const item of raw) {
+          if (typeof item === 'string') counts[item] = (counts[item] ?? 0) + 10;
+          else if (item && typeof item === 'object') {
+            const obj = item as { id?: string; percent?: number };
+            if (obj.id) counts[obj.id] = (counts[obj.id] ?? 0) + (obj.percent ?? 0);
+          }
+        }
+        pairs = Object.entries(counts);
+      } else if (raw && typeof raw === 'object') {
+        pairs = Object.entries(raw as Record<string, number>);
+      }
+      const ingredients = pairs.map(([k, v]) => `${k} ${v}%`).join(' · ');
       return `${ingredients} · strength ${order.payload.strength}`;
     }
     return `${order.payload.teaName} · ${order.payload.teaware} · ${order.payload.temperatureC}°C`;

@@ -231,7 +231,30 @@ function ShishaSummary({
   order: Extract<Order, { type: 'shisha' }>;
   palette: typeof Colors.light;
 }) {
-  const entries = Object.entries(order.payload.ingredients) as [string, number][];
+  // Defensive: support both the Record shape (`{apple: 30, mint: 20}`)
+  // and any legacy array shapes that may exist in older Firestore docs.
+  const entries: [string, number][] = (() => {
+    const raw = order.payload.ingredients as unknown;
+    if (Array.isArray(raw)) {
+      // Old shape variants we've seen:
+      //   ['apple', 'apple', 'mango']   -> count occurrences * 10
+      //   [{id, percent}]                -> destructure
+      const counts: Record<string, number> = {};
+      for (const item of raw) {
+        if (typeof item === 'string') {
+          counts[item] = (counts[item] ?? 0) + 10;
+        } else if (item && typeof item === 'object') {
+          const obj = item as { id?: string; percent?: number };
+          if (obj.id) counts[obj.id] = (counts[obj.id] ?? 0) + (obj.percent ?? 0);
+        }
+      }
+      return Object.entries(counts);
+    }
+    if (raw && typeof raw === 'object') {
+      return Object.entries(raw as Record<string, number>);
+    }
+    return [];
+  })();
   return (
     <View
       style={[
