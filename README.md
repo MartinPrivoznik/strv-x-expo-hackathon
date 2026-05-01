@@ -15,34 +15,62 @@ All screens share a consistent visual language. The Access Screen is the entry p
 
 ## Get started
 
-1. Install dependencies
+This app uses native modules (camera, FCM push) and **cannot run in Expo Go**. A development build is required.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in:
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go) (limited sandbox)
-
-You can start developing by editing files inside the **`app`** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-### Reset to a fresh project
+### 1. Install JS deps
 
 ```bash
-npm run reset-project
+npm install
+cd functions && npm install && cd ..
 ```
 
-This moves the starter code to **`app-example`** and creates a blank **`app`** directory.
+### 2. Drop in Firebase native config files
+
+At the repo root, place:
+
+- `GoogleService-Info.plist` — for the iOS app registered in Firebase Console
+- `google-services.json` — for the Android app registered in Firebase Console
+
+Both files are gitignored. Bundle ID / package name must match what is configured in `app.json` (`com.tearoomorders.app`).
+
+The web Firebase config (apiKey, projectId, etc.) is read from `app.json` → `extra.firebase`. Update those values to match your Firebase project.
+
+### 3. Deploy security rules and the Cloud Function
+
+```bash
+npx -y firebase-tools@latest login
+npx -y firebase-tools@latest use --add <your-project-id>
+npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes,functions
+```
+
+### 4. Seed at least one table
+
+Generate a service account key in Firebase Console → Project Settings → Service accounts → "Generate new private key", save it as `service-account.json` at repo root, then:
+
+```bash
+node scripts/seed-tables.js
+```
+
+This creates `tables/table-1` … `tables/table-10` with `{ label, sessionActive: false }`.
+
+### 5. Build and run a dev client
+
+```bash
+# iOS simulator / device
+npx expo run:ios
+
+# Android emulator / device
+npx expo run:android
+```
+
+For push notifications to work end-to-end:
+
+- **iOS**: upload an APNs auth key (.p8) in Firebase Console → Cloud Messaging → Apple app configuration.
+- **Android**: ensure `google-services.json` is at repo root before the first `expo run:android`.
+
+### 6. Provision an admin
+
+In Firebase Console → Authentication → Users, add a user with email/password. Sign in via the app's hidden admin entry (info icon on the QR screen → Admin login). On successful sign-in the app registers an FCM token under `admins/{uid}/fcmTokens` and the Cloud Function fan-out picks it up on every new order.
 
 ---
 
