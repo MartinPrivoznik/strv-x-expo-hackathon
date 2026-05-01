@@ -1,0 +1,204 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+
+import { CATEGORY_LABELS, TEAWARE, TEA_BY_ID } from '@/components/tea/teas';
+import { TeaLeaves } from '@/components/tea/tea-leaves';
+import { TeaTray } from '@/components/tea/tea-tray';
+import { Teapot } from '@/components/tea/teapot';
+import { Button } from '@/components/ui/button';
+import { Screen, useThemePalette } from '@/components/ui/screen';
+import { StepHeader } from '@/components/ui/step-header';
+import { ThemedText } from '@/components/ui/text';
+import { Radius, Spacing } from '@/constants/theme';
+import { useOrder } from '@/store/order-store';
+import { useTable } from '@/store/table-store';
+
+export default function TeaConfirmScreen() {
+  const palette = useThemePalette();
+  const router = useRouter();
+  const { table } = useTable();
+  const { tea, resetTea } = useOrder();
+  const [submitted, setSubmitted] = useState(false);
+
+  const selectedTea = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
+  const selectedTeaware = TEAWARE.find((t) => t.id === tea.teaware);
+  const method = tea.method ?? 'gongfu';
+
+  const handleConfirm = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setSubmitted(true);
+  };
+
+  if (submitted) {
+    return <TeaSuccessView onDone={() => { resetTea(); router.replace('/(access)/home'); }} />;
+  }
+
+  return (
+    <Screen padded={false}>
+      <View style={styles.headerWrap}>
+        <StepHeader step={4} totalSteps={4} eyebrow="Tea · Step 4 of 4" />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <ThemedText variant="title" serif>
+            Your ritual
+          </ThemedText>
+          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+            Take a last look. We&apos;ll set the table just like this.
+          </ThemedText>
+        </View>
+
+        <TeaTray height={220}>
+          <View style={styles.trayContents}>
+            <View style={{ marginRight: Spacing.lg }}>
+              {selectedTea ? <TeaLeaves color={selectedTea.leafColor} size={90} /> : null}
+            </View>
+            <Teapot method={method} size={120} />
+          </View>
+        </TeaTray>
+
+        <View style={[styles.summary, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Row label="Method" value={method === 'gongfu' ? 'Gong Fu' : 'Single Brew'} />
+          {selectedTea ? (
+            <>
+              <Divider />
+              <Row label="Tea" value={selectedTea.name} />
+              <Row label="Family" value={CATEGORY_LABELS[selectedTea.category]} muted />
+              <Row label="Origin" value={selectedTea.origin} muted />
+            </>
+          ) : null}
+          {selectedTeaware ? (
+            <>
+              <Divider />
+              <Row label="Teaware" value={selectedTeaware.name} />
+            </>
+          ) : null}
+          <Divider />
+          <Row label="Water" value={`${tea.temperature}°C`} />
+          <Divider />
+          <Row label="Table" value={table?.label ?? 'Table'} />
+        </View>
+      </ScrollView>
+
+      <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
+        <Button
+          label="Send to the bar"
+          onPress={handleConfirm}
+          iconRight={<Ionicons name="checkmark" size={20} color={palette.background} />}
+        />
+      </View>
+    </Screen>
+  );
+}
+
+function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+  return (
+    <View style={styles.row}>
+      <ThemedText variant="eyebrow" muted>{label}</ThemedText>
+      <ThemedText variant="body" rounded muted={muted} style={{ fontWeight: '600' }}>
+        {value}
+      </ThemedText>
+    </View>
+  );
+}
+
+function Divider() {
+  const palette = useThemePalette();
+  return <View style={[styles.divider, { backgroundColor: palette.border }]} />;
+}
+
+function TeaSuccessView({ onDone }: { onDone: () => void }) {
+  const palette = useThemePalette();
+  const scale = useSharedValue(0);
+  const ring = useSharedValue(0);
+
+  useEffect(() => {
+    scale.value = withDelay(120, withSpring(1, { damping: 10, stiffness: 160 }));
+    ring.value = withDelay(80, withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) }));
+  }, [scale, ring]);
+
+  const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const ringStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 0.6 + ring.value * 0.6 }],
+    opacity: 1 - ring.value,
+  }));
+
+  return (
+    <Screen>
+      <View style={styles.successWrap}>
+        <View style={styles.checkArea}>
+          <Animated.View style={[styles.ring, { borderColor: palette.primary }, ringStyle]} />
+          <Animated.View style={[styles.check, { backgroundColor: palette.primary }, checkStyle]}>
+            <Ionicons name="leaf" size={42} color={palette.background} />
+          </Animated.View>
+        </View>
+
+        <ThemedText variant="display" serif align="center" style={{ marginTop: Spacing.xl }}>
+          Brewing now
+        </ThemedText>
+        <ThemedText variant="body" muted align="center" style={{ marginTop: Spacing.sm, maxWidth: 320 }}>
+          Water&apos;s on. We&apos;ll bring your tea to the table when it&apos;s ready.
+        </ThemedText>
+      </View>
+
+      <View style={[styles.footer, { borderTopColor: palette.border }]}>
+        <Button label="Back to menu" onPress={onDone} variant="secondary" />
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerWrap: { paddingHorizontal: Spacing.xl },
+  scroll: { paddingBottom: Spacing.xxxl, gap: Spacing.xl },
+  intro: { paddingHorizontal: Spacing.xl },
+  trayContents: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  summary: {
+    marginHorizontal: Spacing.xl,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    gap: Spacing.xs,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.sm,
+  },
+  divider: { height: 1 },
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
+    borderTopWidth: 1,
+  },
+  successWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl },
+  checkArea: { width: 160, height: 160, alignItems: 'center', justifyContent: 'center' },
+  ring: {
+    position: 'absolute',
+    width: 160, height: 160,
+    borderRadius: 80,
+    borderWidth: 2,
+  },
+  check: {
+    width: 96, height: 96, borderRadius: 48,
+    alignItems: 'center', justifyContent: 'center',
+  },
+});
