@@ -8,7 +8,7 @@ export type Ingredient = {
   emoji: string;
 };
 
-export type FlavorGroupId = 'fruity' | 'mint' | 'cold';
+export type FlavorGroupId = 'mixes' | 'fruity' | 'mint' | 'cold';
 
 export type FlavorGroup = {
   id: FlavorGroupId;
@@ -36,6 +36,11 @@ export const INGREDIENT_BY_ID = Object.fromEntries(
 ) as Record<IngredientId, Ingredient>;
 
 export const FLAVOR_GROUPS: FlavorGroup[] = [
+  {
+    id: 'mixes',
+    label: 'Mixes',
+    ingredients: [], // populated separately — see premixes.ts
+  },
   {
     id: 'fruity',
     label: 'Fruity',

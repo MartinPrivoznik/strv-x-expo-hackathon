@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { Dimensions, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -14,6 +14,8 @@ import { GroupTabs } from '@/components/shisha/group-tabs';
 import { HOOKAH_CROWN_OPENING_RATIO, HookahCrown } from '@/components/shisha/hookah-crown';
 import { IngredientTile } from '@/components/shisha/ingredient-tile';
 import { FLAVOR_GROUPS, type FlavorGroupId } from '@/components/shisha/ingredients';
+import { PremixTile } from '@/components/shisha/premix-tile';
+import { PREMIXES, type Premix } from '@/components/shisha/premixes';
 import { ThrowParticle, type ThrowParticleSpec } from '@/components/shisha/throw-particle';
 import { Button } from '@/components/ui/button';
 import { useThemePalette } from '@/components/ui/screen';
@@ -34,7 +36,7 @@ type Props = {
 export function BuildStep({ onContinue, isActive }: Props) {
   const palette = useThemePalette();
   const insets = useSafeAreaInsets();
-  const { shisha, addIngredient, undoIngredient, resetShisha } = useOrder();
+  const { shisha, addIngredient, undoIngredient, resetShisha, applyPremix } = useOrder();
 
   const fillCount = shisha.ingredients.length;
   const fillPercent = fillCount * 10;
@@ -81,42 +83,30 @@ export function BuildStep({ onContinue, isActive }: Props) {
 
   const percentStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
-  const handleThrow = useCallback(
-    (id: IngredientId) => {
-      if (!isActive) return;
-      if (isFull) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        return;
-      }
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      // a second softer hit ~120ms later sells the "handful release"
-      setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft), 110);
-
+  const spawnBurst = useCallback(
+    (id: IngredientId, opts: { count: number; missChance: number; staggerMs: number }) => {
       const target = crownAnchor ?? { x: SCREEN.width / 2, y: SCREEN.height * 0.28 };
-
-      const count = 5 + Math.floor(Math.random() * 4);
       const baseId = `${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
       const handCenterX = SCREEN.width / 2 + (Math.random() - 0.5) * 80;
       const handY = SCREEN.height - insets.bottom - 110;
 
       const burst: ThrowParticleSpec[] = [];
-      for (let i = 0; i < count; i++) {
-        const willMiss = Math.random() < 0.42;
-
+      for (let i = 0; i < opts.count; i++) {
+        const willMiss = Math.random() < opts.missChance;
         const startX = handCenterX + (Math.random() - 0.5) * 70;
         const startY = handY + (Math.random() - 0.5) * 24;
-
         const endX = willMiss
           ? Math.random() < 0.5
             ? -50 - Math.random() * 80
             : SCREEN.width + 50 + Math.random() * 80
           : target.x + (Math.random() - 0.5) * 56;
-        const endY = willMiss ? target.y - 80 - Math.random() * 90 : target.y + 6 + (Math.random() - 0.5) * 6;
-
+        const endY = willMiss
+          ? target.y - 80 - Math.random() * 90
+          : target.y + 6 + (Math.random() - 0.5) * 6;
         const arcHeight = 220 + Math.random() * 110;
         const rotateDeg = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720);
         const duration = willMiss ? 880 + Math.random() * 220 : 700 + Math.random() * 180;
-        const startDelay = i * 35 + Math.random() * 25;
+        const startDelay = i * opts.staggerMs + Math.random() * 25;
         const size = 30 + Math.random() * 14;
 
         burst.push({
@@ -134,11 +124,44 @@ export function BuildStep({ onContinue, isActive }: Props) {
           miss: willMiss,
         });
       }
-
       setParticles((prev) => [...prev, ...burst]);
+    },
+    [crownAnchor, insets.bottom],
+  );
+
+  const handleThrow = useCallback(
+    (id: IngredientId) => {
+      if (!isActive) return;
+      if (isFull) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        return;
+      }
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft), 110);
+
+      spawnBurst(id, {
+        count: 5 + Math.floor(Math.random() * 4),
+        missChance: 0.42,
+        staggerMs: 35,
+      });
       addIngredient(id);
     },
-    [isActive, isFull, crownAnchor, insets.bottom, addIngredient],
+    [isActive, isFull, spawnBurst, addIngredient],
+  );
+
+  const handlePremix = useCallback(
+    (premix: Premix) => {
+      if (!isActive) return;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      // Throw a satisfying burst per ingredient slot, all hitting the bowl.
+      premix.ingredients.forEach((id, idx) => {
+        setTimeout(() => spawnBurst(id, { count: 1, missChance: 0, staggerMs: 0 }), idx * 60);
+      });
+
+      applyPremix(premix.ingredients);
+    },
+    [isActive, spawnBurst, applyPremix],
   );
 
   const handleUndo = () => {
@@ -247,24 +270,39 @@ export function BuildStep({ onContinue, isActive }: Props) {
       <View style={styles.flavorPanel}>
         <GroupTabs groups={FLAVOR_GROUPS} active={activeGroup} onChange={setActiveGroup} />
 
-        <View style={styles.grid}>
-          {rows.map((row, ri) => (
-            <View key={ri} style={styles.gridRow}>
-              {row.map((ing) => (
-                <IngredientTile
-                  key={ing.id}
-                  ingredient={ing}
-                  count={counts[ing.id] ?? 0}
-                  disabled={isFull}
-                  onPress={() => handleThrow(ing.id)}
-                />
-              ))}
-              {Array.from({ length: COLUMNS - row.length }).map((_, i) => (
-                <View key={`gap-${i}`} style={styles.gapCell} />
-              ))}
-            </View>
-          ))}
-        </View>
+        {activeGroup === 'mixes' ? (
+          <ScrollView
+            contentContainerStyle={styles.premixList}
+            showsVerticalScrollIndicator={false}
+          >
+            {PREMIXES.map((p) => (
+              <PremixTile
+                key={p.id}
+                premix={p}
+                onPress={() => handlePremix(p)}
+              />
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.grid}>
+            {rows.map((row, ri) => (
+              <View key={ri} style={styles.gridRow}>
+                {row.map((ing) => (
+                  <IngredientTile
+                    key={ing.id}
+                    ingredient={ing}
+                    count={counts[ing.id] ?? 0}
+                    disabled={isFull}
+                    onPress={() => handleThrow(ing.id)}
+                  />
+                ))}
+                {Array.from({ length: COLUMNS - row.length }).map((_, i) => (
+                  <View key={`gap-${i}`} style={styles.gapCell} />
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
       </View>
 
       <View style={[styles.footer, { borderTopColor: palette.border }]}>
@@ -339,6 +377,7 @@ const styles = StyleSheet.create({
   grid: { flex: 1, gap: Spacing.sm },
   gridRow: { flexDirection: 'row', gap: Spacing.sm },
   gapCell: { flex: 1, aspectRatio: 1 },
+  premixList: { gap: Spacing.sm, paddingBottom: Spacing.md },
   footer: {
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.md,
