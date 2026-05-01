@@ -32,7 +32,14 @@ export default function AdminLayout() {
   if (user && onLogin) return <Redirect href="/(admin)/orders" />;
 
   return (
-    <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: 'slide_from_right',
+        gestureEnabled: true,
+        fullScreenGestureEnabled: false,
+      }}
+    >
       <Stack.Screen name="login" />
       <Stack.Screen name="orders" />
       <Stack.Screen name="order/[id]" />

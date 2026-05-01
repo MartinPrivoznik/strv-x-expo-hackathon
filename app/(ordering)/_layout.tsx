@@ -2,7 +2,14 @@ import { Stack } from 'expo-router';
 
 export default function OrderingLayout() {
   return (
-    <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: 'slide_from_right',
+        gestureEnabled: true,
+        fullScreenGestureEnabled: false,
+      }}
+    >
       <Stack.Screen name="shisha/build" />
       <Stack.Screen name="shisha/strength" />
       <Stack.Screen name="shisha/confirm" options={{ animation: 'fade' }} />
