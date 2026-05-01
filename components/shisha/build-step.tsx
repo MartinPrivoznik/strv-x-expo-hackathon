@@ -11,7 +11,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GroupTabs } from '@/components/shisha/group-tabs';
-import { HookahCrown } from '@/components/shisha/hookah-crown';
+import { HOOKAH_CROWN_OPENING_RATIO, HookahCrown } from '@/components/shisha/hookah-crown';
 import { IngredientTile } from '@/components/shisha/ingredient-tile';
 import { FLAVOR_GROUPS, type FlavorGroupId } from '@/components/shisha/ingredients';
 import { ThrowParticle, type ThrowParticleSpec } from '@/components/shisha/throw-particle';
@@ -58,8 +58,7 @@ export function BuildStep({ onContinue, isActive }: Props) {
 
   const measureCrown = useCallback(() => {
     crownRef.current?.measureInWindow((x, y, w, h) => {
-      // Bowl opening sits ~14% from top of crown component.
-      setCrownAnchor({ x: x + w / 2, y: y + h * 0.14 });
+      setCrownAnchor({ x: x + w / 2, y: y + h * HOOKAH_CROWN_OPENING_RATIO });
     });
   }, []);
 
@@ -83,7 +82,7 @@ export function BuildStep({ onContinue, isActive }: Props) {
   const percentStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
   const handleThrow = useCallback(
-    (id: IngredientId, emoji: string) => {
+    (id: IngredientId) => {
       if (!isActive) return;
       if (isFull) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -122,7 +121,7 @@ export function BuildStep({ onContinue, isActive }: Props) {
 
         burst.push({
           id: `${baseId}-${i}`,
-          emoji,
+          ingredientId: id,
           startX,
           startY,
           endX,
@@ -257,7 +256,7 @@ export function BuildStep({ onContinue, isActive }: Props) {
                   ingredient={ing}
                   count={counts[ing.id] ?? 0}
                   disabled={isFull}
-                  onPress={() => handleThrow(ing.id, ing.emoji)}
+                  onPress={() => handleThrow(ing.id)}
                 />
               ))}
               {Array.from({ length: COLUMNS - row.length }).map((_, i) => (

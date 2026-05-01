@@ -2,10 +2,11 @@ import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
+import { IngredientShape } from '@/components/shisha/ingredient-shape';
+import type { Ingredient } from '@/components/shisha/ingredients';
 import { useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
-import type { Ingredient } from '@/components/shisha/ingredients';
 
 type Props = {
   ingredient: Ingredient;
@@ -46,7 +47,9 @@ export function IngredientTile({ ingredient, count, disabled, onPress }: Props) 
         style,
       ]}
     >
-      <Text style={styles.emoji}>{ingredient.emoji}</Text>
+      <View style={styles.shapeWrap}>
+        <IngredientShape id={ingredient.id} size={44} />
+      </View>
       <ThemedText variant="micro" rounded muted={count === 0} style={styles.label} numberOfLines={1}>
         {ingredient.name}
       </ThemedText>
@@ -71,7 +74,7 @@ const styles = StyleSheet.create({
     gap: 2,
     position: 'relative',
   },
-  emoji: { fontSize: 28 },
+  shapeWrap: { alignItems: 'center', justifyContent: 'center' },
   label: { fontWeight: '600' },
   countDot: {
     position: 'absolute',
