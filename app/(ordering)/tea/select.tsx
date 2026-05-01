@@ -9,7 +9,10 @@ import Animated, {
   LinearTransition,
 } from 'react-native-reanimated';
 
-import { CATEGORY_DESCRIPTIONS, CATEGORY_LABELS, TEAS } from '@/components/tea/teas';
+import { CATEGORY_COLORS, CATEGORY_DESCRIPTIONS, CATEGORY_LABELS, TEAS, TEA_BY_ID } from '@/components/tea/teas';
+import { TeaBoat } from '@/components/tea/tea-boat';
+import { TeaTray } from '@/components/tea/tea-tray';
+import { Teapot } from '@/components/tea/teapot';
 import { Button } from '@/components/ui/button';
 import { Screen, useThemePalette } from '@/components/ui/screen';
 import { StepHeader } from '@/components/ui/step-header';
@@ -30,22 +33,56 @@ export default function TeaSelectScreen() {
     setOpen((prev) => (prev === cat ? null : cat));
   };
 
+  const selectedTea = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
+  const method = tea.method ?? 'gongfu';
+
   return (
     <Screen padded={false}>
       <View style={styles.headerWrap}>
         <StepHeader step={2} totalSteps={4} eyebrow="Tea · Step 2 of 4" />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.intro}>
-          <ThemedText variant="title" serif>
-            Pick your leaves
-          </ThemedText>
-          <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
-            Three families. Tap a tea to choose it.
-          </ThemedText>
-        </View>
+      <View style={styles.intro}>
+        <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
+          Pick your leaves
+        </ThemedText>
+        <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
+          Three families. Tap a tea — the pot finds its color.
+        </ThemedText>
+      </View>
 
+      {/* Tea sea preview — tea boat (dry leaves) + teapot (one color per family) */}
+      <View style={styles.preview}>
+        <TeaTray width={300} height={150}>
+          {selectedTea ? (
+            <Animated.View
+              key={selectedTea.id /* re-mount to retrigger entering anim */}
+              entering={FadeIn.duration(380)}
+              style={StyleSheet.absoluteFill}
+            >
+              <View style={styles.boatPos}>
+                <TeaBoat leafColor={selectedTea.leafColor} size={72} />
+              </View>
+              <View style={styles.teapotPos}>
+                <Teapot
+                  method={method}
+                  vesselColor={CATEGORY_COLORS[selectedTea.category]}
+                  liquidColor={selectedTea.leafColor}
+                  size={86}
+                />
+              </View>
+            </Animated.View>
+          ) : (
+            <View style={styles.emptyHint}>
+              <ThemedText variant="micro" align="center" style={{ color: 'rgba(255,255,255,0.5)' }}>
+                Pick a tea to see your pot
+              </ThemedText>
+            </View>
+          )}
+        </TeaTray>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {ORDER.map((cat) => {
           const isOpen = open === cat;
           const teasInCat = TEAS.filter((t) => t.category === cat);
@@ -57,7 +94,7 @@ export default function TeaSelectScreen() {
             >
               <Pressable onPress={() => toggle(cat)} style={styles.sectionHeader}>
                 <View style={{ flex: 1 }}>
-                  <ThemedText variant="subtitle" serif>{CATEGORY_LABELS[cat]}</ThemedText>
+                  <ThemedText variant="subtitle" rounded style={{ fontWeight: '700' }}>{CATEGORY_LABELS[cat]}</ThemedText>
                   <ThemedText variant="small" muted style={{ marginTop: 2 }}>
                     {CATEGORY_DESCRIPTIONS[cat]}
                   </ThemedText>
@@ -133,8 +170,27 @@ export default function TeaSelectScreen() {
 
 const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: Spacing.xl },
+  intro: { paddingHorizontal: Spacing.xl, marginBottom: Spacing.md },
+  preview: {
+    alignItems: 'center',
+    paddingBottom: Spacing.xl,
+  },
+  teapotPos: {
+    position: 'absolute',
+    right: 28,
+    bottom: 6,
+  },
+  boatPos: {
+    position: 'absolute',
+    left: 22,
+    bottom: 22,
+  },
+  emptyHint: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   scroll: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.xxxl, gap: Spacing.md },
-  intro: { marginBottom: Spacing.sm },
   section: {
     borderRadius: Radius.lg,
     borderWidth: 1,
