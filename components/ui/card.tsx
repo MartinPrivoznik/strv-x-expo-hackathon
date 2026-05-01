@@ -3,8 +3,8 @@ import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { Radius, Spacing } from '@/constants/theme';
 import { useThemePalette } from '@/components/ui/screen';
+import { Radius, Shadow, Spacing } from '@/constants/theme';
 
 type Props = {
   children: ReactNode;
@@ -68,7 +68,8 @@ export function Card({ children, onPress, selected, style, haptic = true }: Prop
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.lg,
+    ...Shadow.sm,
   },
 });

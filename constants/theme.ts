@@ -1,32 +1,34 @@
-import { Platform } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 
 const palette = {
-  bone: '#FAF8F4',
-  bone2: '#F1EEE6',
-  bone3: '#E5E1D7',
-  paper: '#FFFFFF',
-  ink: '#0F0E0C',
-  inkSoft: '#1F1D1A',
-  graphite: '#3A3833',
-  smoke: '#6E6B65',
-  ash: '#A8A49A',
-  hairline: 'rgba(15, 14, 12, 0.08)',
-  hairlineStrong: 'rgba(15, 14, 12, 0.16)',
+  // Beige — warm cream paper, the brand background
+  bone: '#F5EDE0',
+  bone2: '#EBDFCC',
+  bone3: '#DECDB4',
+  paper: '#FBF6EC',
+  ink: '#2A1410',
+  inkSoft: '#3A1F18',
+  graphite: '#4A2922',
+  smoke: '#7A5C53',
+  ash: '#B5938A',
+  hairline: 'rgba(42, 20, 16, 0.08)',
+  hairlineStrong: 'rgba(42, 20, 16, 0.18)',
 
-  ember: '#E26B3A',
-  emberSoft: '#F08D5F',
+  // Brand red — Klub Čajovna signature
+  ember: '#B8362E',
+  emberSoft: '#D55045',
 
   // legacy (still used by tea screens until redesign)
   clay: '#C97D60',
   clayDark: '#A85E43',
   gold: '#D4A574',
 
-  // dark mode neutrals
-  abyss: '#0C0B0A',
-  shadow: '#15140F',
-  shadow2: '#1F1E1A',
-  hairlineDark: 'rgba(250, 248, 244, 0.08)',
-  hairlineDarkStrong: 'rgba(250, 248, 244, 0.16)',
+  // dark mode neutrals — warm browns rather than pure black
+  abyss: '#1A0D0A',
+  shadow: '#241510',
+  shadow2: '#301E18',
+  hairlineDark: 'rgba(245, 237, 224, 0.08)',
+  hairlineDarkStrong: 'rgba(245, 237, 224, 0.18)',
 
   // ingredient hues — desaturated, modern
   apple: '#9CB87A',
@@ -53,8 +55,8 @@ export const Colors = {
     surfaceMuted: palette.bone3,
     border: palette.hairline,
     borderStrong: palette.hairlineStrong,
-    primary: palette.ink,
-    primaryAccent: palette.inkSoft,
+    primary: palette.ember,
+    primaryAccent: palette.emberSoft,
     accent: palette.ember,
     accentSoft: palette.emberSoft,
     gold: palette.gold,
@@ -73,10 +75,10 @@ export const Colors = {
     surfaceMuted: palette.shadow2,
     border: palette.hairlineDark,
     borderStrong: palette.hairlineDarkStrong,
-    primary: palette.bone,
-    primaryAccent: palette.bone2,
-    accent: palette.ember,
-    accentSoft: palette.emberSoft,
+    primary: palette.emberSoft,
+    primaryAccent: palette.ember,
+    accent: palette.emberSoft,
+    accentSoft: palette.ember,
     gold: palette.gold,
     danger: '#D4685F',
     tint: palette.bone,
@@ -99,11 +101,39 @@ export const Spacing = {
 };
 
 export const Radius = {
-  sm: 6,
-  md: 12,
-  lg: 18,
-  xl: 24,
+  sm: 8,
+  md: 14,
+  lg: 20,
+  xl: 28,
+  xxl: 36,
   pill: 999,
+};
+
+/**
+ * iOS-style elevation tokens. Keep usage subtle — heavy shadows look cheap.
+ */
+export const Shadow: Record<'sm' | 'md' | 'lg', ViewStyle> = {
+  sm: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  md: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.10,
+    shadowRadius: 14,
+    elevation: 4,
+  },
+  lg: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.16,
+    shadowRadius: 28,
+    elevation: 10,
+  },
 };
 
 export const Type = {
