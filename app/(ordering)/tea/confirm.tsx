@@ -13,8 +13,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { CATEGORY_LABELS, TEAWARE, TEA_BY_ID } from '@/components/tea/teas';
-import { TeaLeaves } from '@/components/tea/tea-leaves';
+import { CATEGORY_COLORS, CATEGORY_LABELS, TEAWARE, TEA_BY_ID } from '@/components/tea/teas';
+import { TeaCup } from '@/components/tea/tea-cup';
 import { TeaTray } from '@/components/tea/tea-tray';
 import { Teapot } from '@/components/tea/teapot';
 import { Button } from '@/components/ui/button';
@@ -84,7 +84,7 @@ export default function TeaConfirmScreen() {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.intro}>
-          <ThemedText variant="title" serif>
+          <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
             Your ritual
           </ThemedText>
           <ThemedText variant="small" muted style={{ marginTop: Spacing.xs }}>
@@ -92,14 +92,31 @@ export default function TeaConfirmScreen() {
           </ThemedText>
         </View>
 
-        <TeaTray height={220}>
-          <View style={styles.trayContents}>
-            <View style={{ marginRight: Spacing.lg }}>
-              {selectedTea ? <TeaLeaves color={selectedTea.leafColor} size={90} /> : null}
+        <View style={styles.trayWrap}>
+          <TeaTray width={320} height={210}>
+            <View style={styles.teapotSlot}>
+              <Teapot
+                method={method}
+                vesselColor={selectedTea ? CATEGORY_COLORS[selectedTea.category] : undefined}
+                liquidColor={selectedTea?.leafColor}
+                size={108}
+              />
             </View>
-            <Teapot method={method} size={120} />
-          </View>
-        </TeaTray>
+            {tea.teaware ? (
+              <View style={styles.cupRow}>
+                {Array.from({ length: method === 'gongfu' ? 4 : 2 }).map((_, i) => (
+                  <TeaCup
+                    key={i}
+                    variant={tea.teaware!}
+                    teaColor={selectedTea?.leafColor}
+                    size={method === 'gongfu' ? 30 : 38}
+                    delay={i * 60}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </TeaTray>
+        </View>
 
         <View style={[styles.summary, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Row label="Method" value={method === 'gongfu' ? 'Gong Fu' : 'Single Brew'} />
@@ -184,7 +201,7 @@ function TeaSuccessView({ onDone }: { onDone: () => void }) {
           </Animated.View>
         </View>
 
-        <ThemedText variant="display" serif align="center" style={{ marginTop: Spacing.xl }}>
+        <ThemedText variant="display" rounded align="center" style={{ marginTop: Spacing.xl, fontWeight: '700' }}>
           Brewing now
         </ThemedText>
         <ThemedText variant="body" muted align="center" style={{ marginTop: Spacing.sm, maxWidth: 320 }}>
@@ -203,10 +220,22 @@ const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: Spacing.xl },
   scroll: { paddingBottom: Spacing.xxxl, gap: Spacing.xl },
   intro: { paddingHorizontal: Spacing.xl },
-  trayContents: {
+  trayWrap: {
+    alignItems: 'center',
+  },
+  teapotSlot: {
+    position: 'absolute',
+    top: 14,
+    alignSelf: 'center',
+  },
+  cupRow: {
+    position: 'absolute',
+    bottom: 6,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
-    alignItems: 'flex-end',
     justifyContent: 'center',
+    gap: 10,
   },
   summary: {
     marginHorizontal: Spacing.xl,

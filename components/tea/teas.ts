@@ -94,6 +94,15 @@ export const CATEGORY_LABELS: Record<TeaCategory, string> = {
   oolong: 'Oolong Teas',
 };
 
+// One teapot color per family — inspired by traditional Yixing/celadon clays.
+// All teas in the same family share the vessel; the brewed liquid (cup, glass-pot
+// inside) varies per individual tea via its leafColor.
+export const CATEGORY_COLORS: Record<TeaCategory, string> = {
+  green: '#8DA682',  // muted celadon — light sage clay
+  oolong: '#A05A3F', // red Yixing clay — terracotta
+  puerh: '#4A2E20',  // deep zisha — dark brown
+};
+
 export const CATEGORY_DESCRIPTIONS: Record<TeaCategory, string> = {
   green: 'Light, fresh, vegetal — quick steeps at lower temperatures.',
   puerh: 'Deep, earthy, aged — full-bodied infusions with long finish.',
