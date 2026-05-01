@@ -8,7 +8,36 @@ This file provides comprehensive guidance for AI agents building and extending t
 
 A self-service ordering app for a tearoom / shisha lounge. Users scan a QR code at their table to begin a session, then order shisha or tea through guided, visual flows. Staff receive push notifications when new orders arrive.
 
-**Target platforms:** iOS and Android only. Web support is not a priority.
+**Target platforms:** iOS-first. Android is supported but iOS feel and polish takes priority. Web is not supported.
+
+### iOS-first design principles
+
+The app must feel like a first-class native iOS application. Whenever there is a choice, prefer the platform-native solution:
+
+- **Components:** Use Expo / Apple-platform components wherever possible — `expo-image`, `expo-camera`, `expo-symbols` (SF Symbols on iOS), `expo-haptics`, `expo-blur`. Avoid third-party UI kits that override native look-and-feel.
+- **Icons:** SF Symbols via `IconSymbol` from `components/ui/icon-symbol`. Material Icons fallback only for Android.
+- **Typography:** System fonts via `Fonts.serif` / `Fonts.rounded` from `constants/theme.ts` — these resolve to `ui-serif` / `ui-rounded` on iOS, giving the native Dynamic Type feel.
+- **Motion:** All animations use Reanimated 4 worklets with `withSpring` (damping/mass tuned to feel like UIKit defaults) — never the legacy `Animated` API. Springs over linear timings for any interaction.
+- **Haptics:** Trigger `expo-haptics` aggressively on all meaningful interactions (taps, slider boundaries, drops, confirmations). iOS Taptic Engine feedback is what makes the app feel "alive."
+- **Gestures:** `react-native-gesture-handler` for any swipe/drag/long-press, with rubber-band edges and momentum that match iOS physics.
+- **Safe areas:** Always respect notch/home indicator via `useSafeAreaInsets`. Never hardcode top/bottom padding.
+- **Status bar:** Translucent and adaptive to the screen's content (`StatusBar style="auto"`).
+- **Navigation:** Native iOS stack transitions (the default in Expo Router). Modal sheets for one-off flows (camera permission prompt, admin login).
+- **Color & material:** Warm, muted palette already defined in `constants/theme.ts`. Layer translucent surfaces (`expo-blur` for headers/overlays) where it adds depth.
+
+### Minigame ordering experience
+
+The shisha and tea ordering flows must feel **gamified** — like a small interactive minigame — while remaining genuinely usable for paying customers in a real venue:
+
+- Tactile, oversized tap targets with spring scale animations on press
+- Visual feedback for every action (drop animations, ingredient counters animating in real time)
+- Live-updating progress indicators (bowl fill ring, tea tray composition)
+- Undo as a first-class action, not buried
+- Celebratory feedback when reaching 100% / confirming an order (haptic + visual)
+- Slider boundary haptics so the user can feel min/max
+- Sound is optional — haptics carry the feedback weight
+
+Keep the gamification *grounded*. No score counters, no badges, no cartoon styling. The "game" feel comes from responsiveness and tactile feedback layered over a refined, minimal aesthetic.
 
 ---
 

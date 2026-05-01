@@ -1,17 +1,24 @@
 {
   "expo": {
-    "name": "strv-x-expo-hackathon",
+    "name": "Tearoom Orders",
     "slug": "strv-x-expo-hackathon",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "strvxexpohackathon",
+    "scheme": "tearoomordersapp",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tearoomorders.app",
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.tearoomorders.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -27,6 +34,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-dev-client",
       [
         "expo-splash-screen",
         {
@@ -38,6 +46,19 @@
             "backgroundColor": "#000000"
           }
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Tearoom Orders to use your camera to scan the QR code on your table."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#ffffff",
+          "androidMode": "default"
+        }
       ]
     ],
     "experiments": {
@@ -48,6 +69,14 @@
       "router": {},
       "eas": {
         "projectId": "78bbe3d4-fad9-4841-9e36-7200c547f195"
+      },
+      "firebase": {
+        "apiKey": "AIzaSyABq6X3ei1MKHt8PPXXHHsgQuW4qCvUP_k",
+        "authDomain": "strv-x-expo-hackathon.firebaseapp.com",
+        "projectId": "strv-x-expo-hackathon",
+        "storageBucket": "strv-x-expo-hackathon.firebasestorage.app",
+        "messagingSenderId": "1055192969097",
+        "appId": "1:1055192969097:ios:4aba75b2e1c9abb5fcfb58"
       }
     },
     "owner": "prcinky"
