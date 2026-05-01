@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
@@ -9,9 +8,8 @@ import { TeaCup } from '@/components/tea/tea-cup';
 import { TeaTray } from '@/components/tea/tea-tray';
 import { Teapot } from '@/components/tea/teapot';
 import { Button } from '@/components/ui/button';
-import { Screen, useThemePalette } from '@/components/ui/screen';
+import { useThemePalette } from '@/components/ui/screen';
 import { Slider } from '@/components/ui/slider';
-import { StepHeader } from '@/components/ui/step-header';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useOrder } from '@/store/order-store';
@@ -19,9 +17,12 @@ import { useOrder } from '@/store/order-store';
 const TRAY_W = 320;
 const TRAY_H = 200;
 
-export default function TeaSetupScreen() {
+type Props = {
+  onContinue: () => void;
+};
+
+export function SetupStep({ onContinue }: Props) {
   const palette = useThemePalette();
-  const router = useRouter();
   const { tea, setTeaware, setTemperature } = useOrder();
 
   const selectedTea = tea.teaId ? TEA_BY_ID[tea.teaId] : null;
@@ -32,11 +33,7 @@ export default function TeaSetupScreen() {
   const cupSize = method === 'gongfu' ? 30 : 38;
 
   return (
-    <Screen padded={false}>
-      <View style={styles.headerWrap}>
-        <StepHeader step={3} totalSteps={4} eyebrow="Tea · Step 3 of 4" />
-      </View>
-
+    <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.intro}>
           <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
@@ -49,7 +46,6 @@ export default function TeaSetupScreen() {
 
         <View style={styles.trayWrap}>
           <TeaTray width={TRAY_W} height={TRAY_H}>
-            {/* Teapot — sits centered toward the back of the tray */}
             <View style={styles.teapotSlot}>
               <Teapot
                 method={method}
@@ -59,7 +55,6 @@ export default function TeaSetupScreen() {
               />
             </View>
 
-            {/* Cups — appear in a row at the front when teaware is picked */}
             {tea.teaware ? (
               <Animated.View
                 key={tea.teaware /* re-trigger entering anim on change */}
@@ -155,17 +150,17 @@ export default function TeaSetupScreen() {
       <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
         <Button
           label="Review your order"
-          onPress={() => router.push('/(ordering)/tea/confirm')}
+          onPress={onContinue}
           disabled={!tea.teaware}
           iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
         />
       </View>
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerWrap: { paddingHorizontal: Spacing.xl },
+  container: { flex: 1 },
   scroll: { paddingBottom: Spacing.xxxl, gap: Spacing.xl },
   intro: { paddingHorizontal: Spacing.xl },
   trayWrap: {

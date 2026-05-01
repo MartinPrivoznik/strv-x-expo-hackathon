@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -14,8 +13,7 @@ import { TeaBoat } from '@/components/tea/tea-boat';
 import { TeaTray } from '@/components/tea/tea-tray';
 import { Teapot } from '@/components/tea/teapot';
 import { Button } from '@/components/ui/button';
-import { Screen, useThemePalette } from '@/components/ui/screen';
-import { StepHeader } from '@/components/ui/step-header';
+import { useThemePalette } from '@/components/ui/screen';
 import { ThemedText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { formatCzk } from '@/lib/pricing';
@@ -23,9 +21,12 @@ import { useOrder, type TeaCategory } from '@/store/order-store';
 
 const ORDER: TeaCategory[] = ['green', 'oolong', 'puerh'];
 
-export default function TeaSelectScreen() {
+type Props = {
+  onContinue: () => void;
+};
+
+export function SelectStep({ onContinue }: Props) {
   const palette = useThemePalette();
-  const router = useRouter();
   const { tea, selectTea } = useOrder();
   const [open, setOpen] = useState<TeaCategory | null>(tea.category ?? 'green');
 
@@ -38,11 +39,7 @@ export default function TeaSelectScreen() {
   const method = tea.method ?? 'gongfu';
 
   return (
-    <Screen padded={false}>
-      <View style={styles.headerWrap}>
-        <StepHeader step={2} totalSteps={4} eyebrow="Tea · Step 2 of 4" />
-      </View>
-
+    <View style={styles.container}>
       <View style={styles.intro}>
         <ThemedText variant="title" rounded style={{ fontWeight: '700' }}>
           Pick your leaves
@@ -175,17 +172,17 @@ export default function TeaSelectScreen() {
       <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.background }]}>
         <Button
           label="Set up the brew"
-          onPress={() => router.push('/(ordering)/tea/setup')}
+          onPress={onContinue}
           disabled={!tea.teaId}
           iconRight={<Ionicons name="arrow-forward" size={18} color={palette.background} />}
         />
       </View>
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerWrap: { paddingHorizontal: Spacing.xl },
+  container: { flex: 1 },
   intro: { paddingHorizontal: Spacing.xl, marginBottom: Spacing.md },
   preview: {
     alignItems: 'center',
@@ -232,7 +229,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   leafSwatch: {
-    width: 36, height: 36, borderRadius: Radius.pill,
+    width: 36,
+    height: 36,
+    borderRadius: Radius.pill,
     marginTop: 2,
   },
   teaNameRow: {
@@ -241,8 +240,11 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   check: {
-    width: 22, height: 22, borderRadius: 11,
-    alignItems: 'center', justifyContent: 'center',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 4,
   },
   footer: {

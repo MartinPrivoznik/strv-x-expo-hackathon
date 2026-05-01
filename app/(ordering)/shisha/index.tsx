@@ -37,9 +37,12 @@ export default function ShishaPager() {
   const [page, setPage] = useState(0);
   const [submitted, setSubmitted] = useState(false);
 
-  // Gating: user can only step forward off page 0 once the bowl is full.
+  // Gating: forward swipe is impossible until the current step is complete.
+  // We only render up to (maxUnlocked + 1) pages, so the ScrollView's content
+  // physically extends only as far as the user is allowed — no overshoot.
   const isBowlFull = shisha.ingredients.length === 10;
-  const canAdvanceFromBuild = isBowlFull;
+  const maxUnlocked = isBowlFull ? NUM_STEPS - 1 : 0;
+  const visiblePages = Math.min(NUM_STEPS, maxUnlocked + 1);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (e) => {
@@ -62,22 +65,21 @@ export default function ShishaPager() {
   );
 
   const handleBack = useCallback(() => {
-    if (page > 0) {
-      goToPage(page - 1);
-    } else if (router.canGoBack()) {
+    // Always exits the wizard back to the shisha/tea selection screen.
+    if (router.canGoBack()) {
       router.back();
     } else {
       router.replace('/(access)/home');
     }
-  }, [goToPage, page, router]);
+  }, [router]);
 
   const handleContinueFromBuild = useCallback(() => {
-    if (!canAdvanceFromBuild) {
+    if (!isBowlFull) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
     goToPage(1);
-  }, [canAdvanceFromBuild, goToPage]);
+  }, [isBowlFull, goToPage]);
 
   const handleContinueFromStrength = useCallback(() => {
     goToPage(2);
@@ -99,10 +101,6 @@ export default function ShishaPager() {
     );
   }
 
-  // Block forward swiping off the build page until the bowl is full.
-  // Backward swiping from later pages is always allowed.
-  const scrollEnabled = page > 0 || canAdvanceFromBuild;
-
   return (
     <Screen padded={false}>
       <View style={styles.headerWrap}>
@@ -123,18 +121,21 @@ export default function ShishaPager() {
         scrollEventThrottle={16}
         onScroll={scrollHandler}
         decelerationRate="fast"
-        scrollEnabled={scrollEnabled}
         style={styles.scroll}
       >
         <View style={[styles.page, { width }]}>
           <BuildStep onContinue={handleContinueFromBuild} isActive={page === 0} />
         </View>
-        <View style={[styles.page, { width }]}>
-          <StrengthStep onContinue={handleContinueFromStrength} />
-        </View>
-        <View style={[styles.page, { width }]}>
-          <ConfirmStep onSubmitted={handleSubmitted} />
-        </View>
+        {visiblePages >= 2 ? (
+          <View style={[styles.page, { width }]}>
+            <StrengthStep onContinue={handleContinueFromStrength} />
+          </View>
+        ) : null}
+        {visiblePages >= 3 ? (
+          <View style={[styles.page, { width }]}>
+            <ConfirmStep onSubmitted={handleSubmitted} />
+          </View>
+        ) : null}
       </Animated.ScrollView>
     </Screen>
   );

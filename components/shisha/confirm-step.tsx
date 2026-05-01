@@ -100,7 +100,7 @@ export function ConfirmStep({ onSubmitted }: Props) {
 
   const handleAddTea = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push('/(ordering)/tea/method');
+    router.push('/(ordering)/tea');
   };
 
   const canSubmit = shisha.ingredients.length === 10;
